@@ -115,8 +115,8 @@ function showUndo(item, newId, onChange) {
   toast.querySelector('button').onclick = async () => {
     toast.remove();
     clearTimeout(undoTimer);
-    // процедура — удаляем новую запись; корм — возвращаем старую дату пачки
-    if (item.type === 'food') await health.saveEntry(item.entry);
+    // процедура — удаляем новую запись; корм и первый раз — возвращаем как было
+    if (item.type === 'food' || item.entry.planned === 'yes') await health.saveEntry(item.entry);
     else await health.deleteEntry(newId);
     onChange();
   };
@@ -129,6 +129,8 @@ function showUndo(item, newId, onChange) {
 function markDone(item) {
   const today = health.isoDate(new Date());
   if (item.type === 'food') return health.saveEntry({ ...item.entry, packDate: today });
+  // Запланированная впервые: та же запись становится «сделано сегодня»
+  if (item.entry.planned === 'yes') return health.saveEntry({ ...item.entry, planned: '', date: today });
   const { id, ...copy } = item.entry; // id убираем, чтобы создалась новая запись
   return health.saveEntry({ ...copy, date: today, nextDate: copy.repeatMode === 'date' ? '' : copy.nextDate });
 }

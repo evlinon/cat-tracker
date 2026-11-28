@@ -72,12 +72,11 @@ export const TYPES = {
   routine: {
     section: 'health', title: 'Процедуры', icon: '🗓️', one: 'Процедура',
     // Описание показываем над списком и на пустой плитке
-    description: 'Регулярные дела по уходу, которые легко забыть: обработка от блох и клещей, глистогонное, стрижка когтей, чистка ушей. Укажи, когда делала в последний раз и как часто повторять (или просто дату следующего раза), — приложение напомнит в блоке «Скоро» на главном экране.',
+    description: 'Регулярные дела по уходу, которые легко забыть: обработка от блох и клещей, глистогонное, стрижка когтей, чистка ушей. Укажи, когда делала в последний раз (или когда сделать впервые) и как часто повторять, — приложение напомнит в блоке «Скоро» на главном экране.',
     emptyHint: 'Блохи, глистогонное, когти — напомним вовремя',
     fields: [
       { key: 'title', label: 'Что делаем *', type: 'text', required: true, placeholder: 'Например, обработка от блох и клещей' },
-      { key: 'date', label: 'Последний раз *', type: 'date', required: true },
-      // «каждые N дней/недель/месяцев» или «дата следующего раза» — см. repeat.js
+      // «уже делали / ещё не делали», дата и «каждые N…» или «дата следующего раза» — см. repeat.js
       { key: 'repeat', type: 'repeat' },
       { key: 'notes', label: 'Заметки', type: 'textarea', placeholder: 'Например, капли Bravecto' },
     ],
@@ -99,7 +98,12 @@ export async function saveEntry(entry) {
   const item = { ...entry, id: entry.id || crypto.randomUUID() };
   if (item.type === 'weight') item.kg = Number(item.kg);
   if (item.type === 'food') item.kcal = item.kcal ? Number(item.kcal) : '';
-  if (item.type === 'routine') item.every = Number(item.every) || '';
+  if (item.type === 'routine') {
+    item.every = Number(item.every) || '';
+    // Запланировано впервые: для сортировки считаем датой записи дату первого раза
+    if (item.planned === 'yes') item.date = item.firstDate;
+    else { item.planned = ''; item.firstDate = ''; }
+  }
   await storage.save('health', item);
   return item.id;
 }
@@ -142,8 +146,11 @@ export function addInterval(date, n, unit) {
 
 // Когда следующий раз: у прививки дата указана; у процедуры
 // либо указана, либо считается «последний раз + интервал»
-export const nextDue = (e) =>
-  (e.type === 'routine' && e.repeatMode !== 'date' ? addInterval(e.date, e.every, e.unit) : e.nextDate);
+export function nextDue(e) {
+  if (e.type !== 'routine') return e.nextDate;
+  if (e.planned === 'yes') return e.firstDate; // ещё не делали — ждём первый раз
+  return e.repeatMode !== 'date' ? addInterval(e.date, e.every, e.unit) : e.nextDate;
+}
 
 // Для каждого названия берём только последнюю запись:
 // старая просроченная уже не важна, если сделали повторно.
@@ -152,6 +159,13 @@ export function latestPerTitle(entries) {
   const latest = new Map();
   for (const e of entries) if (!latest.has(e.title.toLowerCase())) latest.set(e.title.toLowerCase(), e);
   return [...latest.values()];
+}
+
+// Статус процедуры: у запланированной впервые пишем «Первый раз…» вместо «Следующая…»
+function routineStatus(e) {
+  const st = nextDateStatus(nextDue(e));
+  if (st && e.planned === 'yes') st.text = st.text.replace('Следующая', 'Первый раз');
+  return st;
 }
 
 // Ближайшая следующая дата среди прививок или процедур
@@ -166,7 +180,7 @@ export function tileSummary(type, entries) {
   const last = entries[0];
   if (type === 'vaccine' || type === 'routine') {
     const next = nearestDue(entries);
-    const st = next && nextDateStatus(nextDue(next));
+    const st = next && (type === 'routine' ? routineStatus(next) : nextDateStatus(nextDue(next)));
     return { main: next ? next.title : last.title, sub: st ? st.text : `Сделано ${formatDate(last.date)}`, level: st?.level };
   }
   if (type === 'visit') return { main: formatDate(last.date), sub: last.reason || last.clinic || '' };
@@ -194,7 +208,8 @@ export function entryText(type, e, all = []) {
   }
   if (type === 'routine') {
     const redone = all.some((o) => o !== e && o.title.toLowerCase() === e.title.toLowerCase() && o.date > e.date);
-    return { main: e.title, sub: `Сделано ${formatDate(e.date)} · ${repeatText(e, formatDate)}`, status: redone ? null : nextDateStatus(nextDue(e)), notes: e.notes };
+    const done = e.planned === 'yes' ? 'Ещё не делали, потом' : `Сделано ${formatDate(e.date)} ·`;
+    return { main: e.title, sub: `${done} ${repeatText(e, formatDate)}`, status: redone ? null : routineStatus(e), notes: e.notes };
   }
   if (type === 'visit') return { main: formatDate(e.date), sub: [e.reason, e.clinic].filter(Boolean).join(' · '), notes: e.notes };
   if (type === 'food') {
