@@ -4,7 +4,7 @@ import { cropPhoto } from './cropper.js';
 import * as health from './health.js';
 import { renderNorm } from './food.js';
 import { recognize, parseVisit } from './scanner.js';
-import { renderUpcoming } from './reminders.js';
+import { renderUpcoming, takePrefill } from './reminders.js';
 import { repeatField, whenField } from './repeat.js';
 import { setupBackup } from './backup.js';
 import { cloud, uploadLocal } from './storage.js';
@@ -201,6 +201,8 @@ async function openHealth(catId, type) {
   healthType = type;
   const entries = await health.listEntries(catId, type);
   if (type === 'food') entries.sort((x, y) => !!x.endDate - !!y.endDate); // сначала то, что ест сейчас
+  // планы: сначала несделанные, ближайшие сверху, без даты — в конце
+  if (type === 'plan') entries.sort((x, y) => (x.done === 'yes') - (y.done === 'yes') || (x.date || '9').localeCompare(y.date || '9'));
 
   // Над списком: для веса — график, для кормов — норма в день
   $('extra').innerHTML = '';
@@ -243,6 +245,7 @@ async function openEntry(catId, type, entryId) {
   currentCatId = catId;
   healthType = type;
   currentEntry = entryId ? await health.getEntry(entryId) : null;
+  const prefill = entryId ? null : takePrefill(type);
   const today = health.isoDate(new Date()); // по местному времени, не по Гринвичу
 
   const box = $('entry-fields');
@@ -252,6 +255,29 @@ async function openEntry(catId, type, entryId) {
     if (f.type === 'repeat') { box.append(repeatField(currentEntry)); continue; }
     // «уже делали / ещё не делали» у прививок
     if (f.type === 'when') { box.append(whenField(currentEntry, f.done, f.first)); continue; }
+    // выбор одного варианта кнопками-«чипсами» (категория плана);
+    // повторное нажатие снимает выбор — поле необязательное
+    if (f.type === 'chips') {
+      const field = document.createElement('div');
+      field.className = 'field';
+      field.innerHTML = '<span></span><div class="seg chips"></div>';
+      field.querySelector('span').textContent = f.label;
+      for (const o of f.options) {
+        const chip = document.createElement('label');
+        chip.innerHTML = `<input type="radio" name="${f.key}">`;
+        chip.querySelector('input').value = o.value;
+        chip.querySelector('input').checked = currentEntry?.[f.key] === o.value;
+        chip.append(o.label);
+        field.querySelector('.seg').append(chip);
+      }
+      let was = null; // что было выбрано до нажатия
+      field.onpointerdown = () => (was = field.querySelector('input:checked'));
+      field.onclick = (e) => {
+        if (e.target.tagName === 'INPUT' && e.target === was) { e.target.checked = false; was = null; }
+      };
+      box.append(field);
+      continue;
+    }
     const label = document.createElement('label');
     label.className = f.onlyDone ? 'field only-done' : 'field';
     label.innerHTML = '<span></span>';
@@ -266,8 +292,10 @@ async function openEntry(catId, type, entryId) {
     if (f.placeholder) input.placeholder = f.placeholder;
     if (f.type === 'number') Object.assign(input, { step: f.step, min: f.min, max: f.max, inputMode: 'decimal' });
     if (f.type === 'date' && !f.allowFuture) input.max = today;
-    // новая запись: дата по умолчанию — сегодня
-    input.value = currentEntry ? currentEntry[f.key] ?? '' : (f.key === 'date' ? today : '');
+    // новая запись: обязательная дата по умолчанию — сегодня
+    input.value = currentEntry ? currentEntry[f.key] ?? '' : (f.key === 'date' && f.required ? today : '');
+    // «Записать как визит» из плана: заполняем поля заранее
+    if (!currentEntry && prefill?.[f.key]) input.value = prefill[f.key];
     label.append(input);
     if (f.hint) label.insertAdjacentHTML('beforeend', `<small>${f.hint}</small>`); // подсказка под полем
     box.append(label);
@@ -321,7 +349,9 @@ $('scan-input').onchange = async (e) => {
 $('entry-form').onsubmit = async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target)); // все поля анкеты разом
-  await health.saveEntry({ ...data, id: currentEntry?.id, catId: currentCatId, type: healthType });
+  // у плана сохраняем отметку «сделано», которой нет в анкете
+  const keep = healthType === 'plan' && currentEntry ? { done: currentEntry.done, doneDate: currentEntry.doneDate } : {};
+  await health.saveEntry({ ...data, ...keep, id: currentEntry?.id, catId: currentCatId, type: healthType });
   // отмеченные галочки сканера: сохраняем вес и прививку с датой визита
   for (const box of $('scan-extra').querySelectorAll('input:checked')) {
     const kind = box.dataset.kind;

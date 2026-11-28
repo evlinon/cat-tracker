@@ -429,3 +429,14 @@ main {
 
 /* Три варианта повтора в одну строку на узком экране */
 .repeat .seg label { flex: auto; padding: 10px 6px; font-size: 14px; white-space: nowrap; }
+
+/* Планы: «Когда-нибудь», «+ Запланировать», категории-чипсы */
+.later-title { margin: 4px 0 8px; font-size: 15px; color: var(--muted); }
+.plan-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 20px; }
+.plan-add .link-btn { font-weight: 600; }
+.plan-who { color: var(--muted); font-size: 15px; }
+.chips { flex-wrap: wrap; }
+.chips label { flex: none; padding: 8px 12px; font-size: 14px; }
+.chips input { position: absolute; opacity: 0; pointer-events: none; }
+.toast .link-btn { white-space: nowrap; }
+.reminders:empty { display: none; }
