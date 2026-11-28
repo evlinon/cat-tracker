@@ -9,10 +9,35 @@ const UNITS = [
 ];
 
 export function repeatField(entry) {
+  const wrap = document.createElement('div');
+
+  // Сначала: уже делали (указываем последний раз) или ещё нет
+  // (планируем первый раз). У старых записей planned нет — значит «уже делали».
+  const when = document.createElement('div');
+  when.className = 'field';
+  when.innerHTML = `
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="planned" value=""> Уже делали</label>
+      <label><input type="radio" name="planned" value="yes"> Ещё не делали</label>
+    </div>
+    <label class="field when-done"><span>Последний раз *</span>
+      <input name="date" type="date"></label>
+    <label class="field when-first"><span>Первый раз запланировать на *</span>
+      <input name="firstDate" type="date"></label>`;
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const done = when.querySelector('[name=date]');
+  const first = when.querySelector('[name=firstDate]');
+  done.max = today; // «последний раз» не может быть в будущем
+  const planned = entry?.planned === 'yes';
+  when.querySelector(`[name=planned][value="${planned ? 'yes' : ''}"]`).checked = true;
+  done.value = planned ? '' : entry?.date || today;
+  first.value = planned ? entry.firstDate : '';
+
   const box = document.createElement('div');
   box.className = 'field repeat';
   box.innerHTML = `
-    <span>Когда повторять *</span>
+    <span class="repeat-label">Когда повторять *</span>
     <div class="seg" role="radiogroup">
       <label><input type="radio" name="repeatMode" value="every"> Каждые…</label>
       <label><input type="radio" name="repeatMode" value="date"> Точная дата</label>
@@ -39,17 +64,26 @@ export function repeatField(entry) {
   next.value = entry?.nextDate || '';
   box.querySelector(`[value=${mode}]`).checked = true;
 
-  // Показываем только нужную строку; обязательна только видимая
-  function sync() {
-    const isDate = box.querySelector('[value=date]').checked;
-    box.querySelector('.repeat-every').hidden = isDate;
-    box.querySelector('.repeat-date').hidden = !isDate;
-    every.required = !isDate;
-    next.required = isDate;
+  // Показываем только нужные строки. Скрытые поля выключаем (disabled):
+  // тогда они не обязательны и не попадают в сохранённую запись.
+  function show(el, on) {
+    el.hidden = !on;
+    el.querySelectorAll('input, select').forEach((i) => (i.disabled = !on));
   }
-  box.onchange = sync;
+  function sync() {
+    const isFirst = when.querySelector('[name=planned][value=yes]').checked;
+    const isDate = box.querySelector('[value=date]').checked;
+    show(when.querySelector('.when-done'), !isFirst);
+    show(when.querySelector('.when-first'), isFirst);
+    box.querySelector('.repeat-label').textContent = isFirst ? 'Потом повторять *' : 'Когда повторять *';
+    show(box.querySelector('.repeat-every'), !isDate);
+    show(box.querySelector('.repeat-date'), isDate);
+    done.required = first.required = every.required = next.required = true;
+  }
+  wrap.onchange = sync;
+  wrap.append(when, box);
   sync();
-  return box;
+  return wrap;
 }
 
 // «раз в 2 мес.» или «следующий раз 7 января»
