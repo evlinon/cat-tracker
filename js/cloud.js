@@ -7,7 +7,7 @@ import {
   getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
-  initializeFirestore, persistentLocalCache, collection, doc, query, where, onSnapshot, setDoc, deleteDoc,
+  initializeFirestore, persistentLocalCache, collection, doc, query, where, onSnapshot, setDoc, deleteDoc, updateDoc, arrayUnion,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -108,8 +108,10 @@ export const getByIndex = (store, index, value) => getAll(store).filter((x) => x
 export function save(store, item) {
   if (store === 'cats') {
     const old = data.cats.get(item.id);
+    // Сохраняем служебные поля (кто ведёт, код приглашения) из старой версии.
     // members — кто ведёт кота. Новому коту — только тот, кто его создал.
-    item = { ...item, members: old?.members || [user.uid] };
+    item = { ...old, ...item, members: old?.members || [user.uid] };
+    item.memberNames = { ...old?.memberNames, [user.uid]: myName() };
   }
   data[store].set(item.id, item);
   send(setDoc(ref(store, item), item));
@@ -120,4 +122,31 @@ export function remove(store, id) {
   if (!item) return;
   data[store].delete(id);
   send(deleteDoc(ref(store, item)));
+}
+
+// ---------- Приглашение (этап 6) ----------
+const myName = () => user.displayName || user.email || 'без имени';
+
+// Код приглашения хранится в коте. Ссылка = адрес кота + этот код.
+export function inviteLink(catId) {
+  const cat = data.cats.get(catId);
+  if (!cat.inviteCode) save('cats', { ...cat, inviteCode: crypto.randomUUID().slice(0, 8) });
+  const code = data.cats.get(catId).inviteCode;
+  return `${location.origin}${location.pathname}#join/${catId}/${code}`;
+}
+
+export const memberNames = (cat) =>
+  (cat.members || []).map((uid) => cat.memberNames?.[uid] || (uid === user.uid ? myName() : 'кто-то'));
+
+// Второй человек открыл ссылку: добавляем его в members.
+// Правила Firebase пропустят это, только если код совпадает с кодом кота.
+export async function join(catId, code) {
+  if (data.cats.has(catId)) return; // уже ведёт этого кота
+  await updateDoc(doc(db, 'cats', catId), {
+    members: arrayUnion(user.uid),
+    [`memberNames.${user.uid}`]: myName(),
+    joinCode: code,
+  });
+  // ждём, пока кот появится в списке (придёт через onSnapshot)
+  for (let i = 0; i < 50 && !data.cats.has(catId); i++) await new Promise((r) => setTimeout(r, 200));
 }

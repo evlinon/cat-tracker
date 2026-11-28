@@ -33,6 +33,7 @@ async function route() {
   if (page === 'health') return openHealth(id, type);
   if (page === 'entry') return openEntry(id, type, entryId);
   if (page === 'backup') return show('backup', 'Резервная копия');
+  if (page === 'join') return openJoin(id, type);
   return openList();
 }
 window.addEventListener('hashchange', route);
@@ -150,6 +151,7 @@ async function openCat(id) {
   $('profile-forbidden').hidden = !cat.forbidden;
   $('profile-forbidden').querySelector('p').textContent = cat.forbidden || '';
   await renderTiles(cat.id);
+  renderShare(cat);
   show('cat', cat.name);
 }
 
@@ -373,5 +375,51 @@ async function refresh() {
   if (!['new', 'edit', 'entry'].includes(page)) route();
 }
 cloud?.onChange(refresh);
+
+// Блок «Кого видят изменения» в карточке кота
+function renderShare(cat) {
+  $('share').hidden = !cloud?.user;
+  if (!cloud?.user) return;
+  $('share-members').textContent = `Кота ведут: ${cloud.memberNames(cat).join(', ')}`;
+  $('invite-status').textContent = '';
+}
+
+$('invite-btn').onclick = async () => {
+  const link = cloud.inviteLink(currentCatId);
+  const text = 'Помоги вести кота в приложении «Мои коты»';
+  // на телефоне откроется меню «Поделиться» (WhatsApp, Telegram и т.д.)
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Мои коты', text, url: link }); return; } catch (err) {
+      if (err.name === 'AbortError') return; // человек закрыл меню
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(link);
+    $('invite-status').textContent = `Ссылка скопирована, отправь её: ${link}`;
+  } catch {
+    $('invite-status').textContent = `Отправь эту ссылку: ${link}`;
+  }
+};
+
+// Экран для того, кто открыл ссылку-приглашение
+async function openJoin(catId, code) {
+  show('join', 'Приглашение');
+  const text = $('join-text');
+  if (!cloud) { text.textContent = 'Нет связи с облаком. Проверь интернет и открой ссылку ещё раз.'; return; }
+  $('join-btn').hidden = !!cloud.user;
+  if (!cloud.user) {
+    text.textContent = 'Тебя пригласили вместе вести кота. Войди через Google, и кот появится в твоём списке.';
+    return;
+  }
+  text.textContent = 'Подключаемся к коту…';
+  try {
+    await cloud.join(catId, code);
+    location.hash = `cat/${catId}`;
+  } catch (err) {
+    console.error(err);
+    text.textContent = 'Не получилось: ссылка устарела или неверная. Попроси прислать новую.';
+  }
+}
+$('join-btn').onclick = () => cloud.signIn().catch((err) => ($('join-text').textContent = `Не получилось войти: ${err.message}`));
 
 refresh();
