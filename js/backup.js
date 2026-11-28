@@ -36,7 +36,7 @@ export function setupBackup($) {
   $('backup-download').onclick = async () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([await exportText()], { type: 'application/json' }));
-    a.download = `moi-koty-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `moi-koty-${new Date().toLocaleDateString('sv')}.json`; // 2026-11-28 по местному времени
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     status('Если файл не скачался, нажми «Скопировать как текст».');
