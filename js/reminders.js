@@ -67,12 +67,16 @@ export async function renderUpcoming(box, cats, onChange) {
       const done = document.createElement('button');
       done.className = 'mini-btn';
       done.textContent = item.type === 'food' ? 'Купили' : 'Сделано';
-      done.onclick = async () => {
+      // Сначала спрашиваем прямо в строке, чтобы случайное нажатие ничего не меняло
+      done.onclick = () => askSure(li, item, async () => {
         const newId = await markDone(item);
         // если дату следующего раза указывают вручную — сразу спрашиваем новую
         if (item.entry.repeatMode === 'date') location.hash = `entry/${item.cat.id}/routine/${newId}`;
-        else onChange();
-      };
+        else {
+          await onChange();
+          showUndo(item, newId, onChange);
+        }
+      });
       li.append(done);
     }
     li.querySelector('[data-act=cal]').onclick = () => addToCalendar(item);
@@ -80,6 +84,44 @@ export async function renderUpcoming(box, cats, onChange) {
       (location.hash = `health/${item.cat.id}/${item.type}`);
     list.append(li);
   }
+}
+
+// Строка напоминания превращается в вопрос «Точно?» с кнопками «Да» и «Нет».
+// (Окно confirm() работает не везде, поэтому спрашиваем прямо на странице.)
+function askSure(li, item, onYes) {
+  const question = item.type === 'food' ? 'Купили новую пачку сегодня?' : 'Точно сделано сегодня?';
+  const ask = document.createElement('div');
+  ask.className = 'reminder-ask';
+  ask.innerHTML = `<span></span>
+    <button class="mini-btn" data-act="no">Нет</button>
+    <button class="mini-btn mini-yes" data-act="yes">Да</button>`;
+  ask.querySelector('span').textContent = `${item.cat.name}: ${question}`;
+  const old = [...li.children];
+  old.forEach((el) => (el.hidden = true));
+  li.append(ask);
+  ask.querySelector('[data-act=no]').onclick = () => { ask.remove(); old.forEach((el) => (el.hidden = false)); };
+  ask.querySelector('[data-act=yes]').onclick = (e) => { e.target.disabled = true; onYes(); };
+}
+
+// После «Да» несколько секунд внизу видна плашка «Отменить»
+let undoTimer = null;
+function showUndo(item, newId, onChange) {
+  document.querySelector('.toast')?.remove();
+  clearTimeout(undoTimer);
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.innerHTML = '<span></span><button class="link-btn">Отменить</button>';
+  toast.querySelector('span').textContent = item.type === 'food' ? 'Отмечено: новая пачка' : 'Отмечено: сделано сегодня';
+  toast.querySelector('button').onclick = async () => {
+    toast.remove();
+    clearTimeout(undoTimer);
+    // процедура — удаляем новую запись; корм — возвращаем старую дату пачки
+    if (item.type === 'food') await health.saveEntry(item.entry);
+    else await health.deleteEntry(newId);
+    onChange();
+  };
+  document.body.append(toast);
+  undoTimer = setTimeout(() => toast.remove(), 6000);
 }
 
 // «Сделано сегодня»: процедура — новая запись с сегодняшней датой
