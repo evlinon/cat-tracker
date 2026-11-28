@@ -34,6 +34,25 @@
         Здесь пока пусто.<br>Добавь своего первого кота 🐾
       </p>
       <button id="add-btn" class="btn btn-primary btn-wide">+ Добавить кота</button>
+      <button id="backup-btn" class="link-btn backup-link">Резервная копия и перенос данных</button>
+    </section>
+
+    <!-- Экран «Резервная копия»: перенос данных между телефонами и сайтами -->
+    <section id="view-backup" class="view" hidden>
+      <p class="type-desc">Данные хранятся только в этом браузере. Чтобы перенести их на другой телефон или сайт, сохрани копию здесь и загрузи её там.</p>
+
+      <h3 class="section-title">Сохранить копию</h3>
+      <button id="backup-download" class="btn btn-wide">⬇️ Скачать файл</button>
+      <button id="backup-copy" class="btn btn-wide">📋 Скопировать как текст</button>
+      <textarea id="backup-text" class="backup-text" readonly hidden aria-label="Резервная копия текстом"></textarea>
+
+      <h3 class="section-title">Восстановить</h3>
+      <label class="btn btn-wide backup-file">📂 Загрузить файл
+        <input id="restore-file" type="file" accept=".json,application/json" hidden>
+      </label>
+      <textarea id="restore-text" class="backup-text" placeholder="…или вставь сюда скопированный текст" aria-label="Текст резервной копии"></textarea>
+      <button id="restore-paste" class="btn btn-primary btn-wide">Загрузить из текста</button>
+      <p id="backup-status" class="scan-status" role="status"></p>
     </section>
 
     <!-- Экран 2: анкета (добавить или изменить) -->

@@ -6,6 +6,7 @@ import { renderNorm } from './food.js';
 import { recognize, parseVisit } from './scanner.js';
 import { renderUpcoming } from './reminders.js';
 import { repeatField } from './repeat.js';
+import { setupBackup } from './backup.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,6 +31,7 @@ async function route() {
   if (page === 'cat') return openCat(id);
   if (page === 'health') return openHealth(id, type);
   if (page === 'entry') return openEntry(id, type, entryId);
+  if (page === 'backup') return show('backup', 'Резервная копия');
   return openList();
 }
 window.addEventListener('hashchange', route);
@@ -62,6 +64,8 @@ async function openList() {
   show('list', 'Мои коты');
 }
 $('add-btn').onclick = () => (location.hash = 'new');
+$('backup-btn').onclick = () => (location.hash = 'backup');
+setupBackup($); // кнопки экрана «Резервная копия»
 
 // ---------- Экран 2: анкета ----------
 function openForm(cat) {
