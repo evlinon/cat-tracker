@@ -131,7 +131,21 @@
       <h3 class="section-title">Питание</h3>
       <div id="food-tiles" class="tiles"></div>
 
+      <!-- Этап 6: кто ведёт кота и приглашение (видно только после входа) -->
+      <div id="share" class="share" hidden>
+        <h3 class="section-title">Кого видят изменения</h3>
+        <p id="share-members"></p>
+        <button id="invite-btn" class="btn btn-wide">👥 Пригласить человека</button>
+        <p id="invite-status" class="hint"></p>
+      </div>
+
       <button id="delete-btn" class="btn btn-danger btn-wide">Удалить</button>
+    </section>
+
+    <!-- Этап 6: открыли ссылку-приглашение -->
+    <section id="view-join" class="view" hidden>
+      <p id="join-text" class="type-desc"></p>
+      <button id="join-btn" class="btn btn-primary btn-wide" hidden>Войти через Google</button>
     </section>
 
     <!-- Экран 4: список записей одного вида (прививки, визиты или вес) -->

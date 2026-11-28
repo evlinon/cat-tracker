@@ -400,3 +400,8 @@ main {
 .account { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line, #eee); text-align: center; }
 .account p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
 .account small { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+
+/* Этап 6: приглашение */
+.share { margin: 24px 0; }
+.share p { color: var(--muted); font-size: 14px; }
+.share .hint { word-break: break-all; }
