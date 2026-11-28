@@ -1,0 +1,26 @@
+// Правила доступа к облаку. Их нужно вставить в Firebase:
+// Firestore Database → Rules → Publish.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isMember(catId) {
+      return request.auth != null &&
+        request.auth.uid in get(/databases/$(database)/documents/cats/$(catId)).data.members;
+    }
+
+    match /cats/{catId} {
+      // видеть и менять кота могут только те, кто в списке members
+      allow read, delete: if request.auth != null && request.auth.uid in resource.data.members;
+      // новый кот: в списке только тот, кто его создаёт
+      allow create: if request.auth != null && request.resource.data.members == [request.auth.uid];
+      // изменения: список members менять нельзя (приглашение добавим отдельно)
+      allow update: if request.auth != null && request.auth.uid in resource.data.members
+        && request.resource.data.members == resource.data.members;
+
+      // записи о здоровье — тем же людям, что и кот
+      match /health/{entryId} {
+        allow read, write: if isMember(catId);
+      }
+    }
+  }
+}

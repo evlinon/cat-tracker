@@ -7,6 +7,7 @@ import { recognize, parseVisit } from './scanner.js';
 import { renderUpcoming } from './reminders.js';
 import { repeatField } from './repeat.js';
 import { setupBackup } from './backup.js';
+import { cloud, uploadLocal } from './storage.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -61,6 +62,7 @@ async function openList() {
   }
   $('empty').hidden = cats.length > 0;
   await renderUpcoming($('upcoming'), cats, openList); // блок «Скоро»
+  renderAccount();
   show('list', 'Мои коты');
 }
 $('add-btn').onclick = () => (location.hash = 'new');
@@ -333,4 +335,43 @@ function armed(btn) {
   return false;
 }
 
-route();
+// ---------- Этап 6: вход через Google и облако ----------
+let accountNote = ''; // короткое сообщение под кнопкой (перенос, ошибка)
+
+function renderAccount() {
+  const box = $('account');
+  box.hidden = !cloud; // облако не загрузилось — блок не показываем
+  if (!cloud) return;
+  const text = document.createElement('p');
+  const btn = document.createElement('button');
+  if (cloud.user) {
+    text.textContent = `☁️ Данные в облаке · ${cloud.user.displayName || cloud.user.email}`;
+    btn.className = 'link-btn';
+    btn.textContent = 'Выйти';
+    btn.onclick = () => { accountNote = ''; cloud.signOutNow(); };
+  } else {
+    text.textContent = 'Войди через Google, чтобы данные хранились в облаке и кота можно было вести вдвоём.';
+    btn.className = 'btn btn-wide';
+    btn.textContent = 'Войти через Google';
+    btn.onclick = () => cloud.signIn().catch((err) => {
+      accountNote = `Не получилось войти: ${err.message}`;
+      renderAccount();
+    });
+  }
+  const note = document.createElement('small');
+  note.textContent = accountNote;
+  box.replaceChildren(text, btn, note);
+}
+
+// Вызывается при входе, выходе и когда данные в облаке поменялись
+// (например, второй человек добавил запись).
+async function refresh() {
+  const moved = await uploadLocal(); // первый вход: переносим котов из телефона
+  if (moved) accountNote = `Перенесли в облако котов: ${moved}.`;
+  // экраны с формами не перерисовываем, чтобы не стереть то, что вводят
+  const page = location.hash.slice(1).split('/')[0];
+  if (!['new', 'edit', 'entry'].includes(page)) route();
+}
+cloud?.onChange(refresh);
+
+refresh();

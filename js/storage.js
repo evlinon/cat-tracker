@@ -1,6 +1,16 @@
-// Хранение данных в браузере (IndexedDB).
-// Всё сохранение собрано в этом файле: на этапе 6 заменим его на облако,
-// а остальной код менять почти не придётся.
+// Хранение данных. Всё сохранение собрано в этом файле:
+// если человек вошёл через Google — данные в облаке (cloud.js),
+// если не вошёл — в браузере этого телефона (IndexedDB), как раньше.
+// Остальной код не знает, где лежат данные.
+
+// Облако подключаем осторожно: если Firebase не загрузился
+// (нет интернета при первом открытии), приложение работает как раньше.
+export const cloud = await import('./cloud.js').catch((err) => {
+  console.warn('Облако недоступно:', err);
+  return null;
+});
+if (cloud) await cloud.ready;
+const inCloud = () => !!cloud?.user;
 
 const DB_NAME = 'cat-tracker';
 const DB_VERSION = 2; // увеличиваем, когда добавляем новые «таблицы»
@@ -40,9 +50,36 @@ async function run(storeName, mode, action) {
   });
 }
 
-export const getAll = (store) => run(store, 'readonly', (s) => s.getAll());
-export const getOne = (store, id) => run(store, 'readonly', (s) => s.get(id));
-export const save = (store, item) => run(store, 'readwrite', (s) => s.put(item));
-export const remove = (store, id) => run(store, 'readwrite', (s) => s.delete(id));
-export const getByIndex = (store, index, value) =>
-  run(store, 'readonly', (s) => s.index(index).getAll(value));
+const local = {
+  getAll: (store) => run(store, 'readonly', (s) => s.getAll()),
+  getOne: (store, id) => run(store, 'readonly', (s) => s.get(id)),
+  save: (store, item) => run(store, 'readwrite', (s) => s.put(item)),
+  remove: (store, id) => run(store, 'readwrite', (s) => s.delete(id)),
+  getByIndex: (store, index, value) => run(store, 'readonly', (s) => s.index(index).getAll(value)),
+};
+
+const pick = () => (inCloud() ? cloud : local);
+export const getAll = async (store) => pick().getAll(store);
+export const getOne = async (store, id) => pick().getOne(store, id);
+export const save = async (store, item) => pick().save(store, item);
+export const remove = async (store, id) => pick().remove(store, id);
+export const getByIndex = async (store, index, value) => pick().getByIndex(store, index, value);
+
+// Первый вход на этом телефоне: копируем котов из браузера в облако.
+// Кота, который уже есть в облаке (тот же id), не трогаем.
+// Копия в браузере остаётся — она видна, если выйти из аккаунта.
+// Возвращает, сколько котов перенесли.
+export async function uploadLocal() {
+  if (!inCloud()) return 0;
+  const key = `uploaded-${cloud.user.uid}`;
+  try { if (localStorage.getItem(key)) return 0; } catch {}
+  let count = 0;
+  for (const cat of await local.getAll('cats')) {
+    if (cloud.getOne('cats', cat.id)) continue;
+    cloud.save('cats', cat);
+    for (const e of await local.getByIndex('health', 'catId', cat.id)) cloud.save('health', e);
+    count++;
+  }
+  try { localStorage.setItem(key, '1'); } catch {}
+  return count;
+}
