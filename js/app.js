@@ -5,7 +5,7 @@ import * as health from './health.js';
 import { renderNorm } from './food.js';
 import { recognize, parseVisit } from './scanner.js';
 import { renderUpcoming } from './reminders.js';
-import { repeatField } from './repeat.js';
+import { repeatField, whenField } from './repeat.js';
 import { setupBackup } from './backup.js';
 import { cloud, uploadLocal } from './storage.js';
 
@@ -242,8 +242,10 @@ async function openEntry(catId, type, entryId) {
   for (const f of info.fields) {
     // особое поле «Когда повторять» у процедур
     if (f.type === 'repeat') { box.append(repeatField(currentEntry)); continue; }
+    // «уже делали / ещё не делали» у прививок
+    if (f.type === 'when') { box.append(whenField(currentEntry, f.done, f.first)); continue; }
     const label = document.createElement('label');
-    label.className = 'field';
+    label.className = f.onlyDone ? 'field only-done' : 'field';
     label.innerHTML = '<span></span>';
     label.querySelector('span').textContent = f.label;
     const tag = f.type === 'textarea' || f.type === 'select' ? f.type : 'input';
