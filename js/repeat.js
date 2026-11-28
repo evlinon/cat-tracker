@@ -66,7 +66,8 @@ export function repeatField(entry) {
     <span class="repeat-label">Когда повторять *</span>
     <div class="seg" role="radiogroup">
       <label><input type="radio" name="repeatMode" value="every"> Каждые…</label>
-      <label><input type="radio" name="repeatMode" value="date"> Точная дата</label>
+      <label><input type="radio" name="repeatMode" value="date"> Дата</label>
+      <label><input type="radio" name="repeatMode" value="none"> Без повтора</label>
     </div>
     <div class="repeat-every">
       каждые
@@ -92,10 +93,10 @@ export function repeatField(entry) {
 
   // Показываем только нужную строку повтора
   function sync() {
-    const isDate = box.querySelector('[value=date]').checked;
+    const mode = box.querySelector('[name=repeatMode]:checked').value;
     box.querySelector('.repeat-label').textContent = isFirst ? 'Потом повторять *' : 'Когда повторять *';
-    show(box.querySelector('.repeat-every'), !isDate);
-    show(box.querySelector('.repeat-date'), isDate);
+    show(box.querySelector('.repeat-every'), mode === 'every');
+    show(box.querySelector('.repeat-date'), mode === 'date');
     every.required = next.required = true;
   }
   box.onchange = sync;
@@ -104,8 +105,9 @@ export function repeatField(entry) {
   return wrap;
 }
 
-// «раз в 2 мес.» или «следующий раз 7 января»
+// «раз в 2 мес.», «следующий раз 7 января» или «без повтора»
 export function repeatText(e, formatDate) {
+  if (e.repeatMode === 'none') return 'без повтора';
   if (e.repeatMode === 'date') return e.nextDate ? `следующий раз ${formatDate(e.nextDate)}` : 'дата следующего раза не указана';
   const short = { days: 'дн.', weeks: 'нед.', months: 'мес.' }[e.unit] || 'мес.';
   return `раз в ${e.every} ${short}`;

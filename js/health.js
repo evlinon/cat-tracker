@@ -150,6 +150,7 @@ export function addInterval(date, n, unit) {
 export function nextDue(e) {
   if (e.planned === 'yes') return e.firstDate; // ещё не делали — ждём первый раз
   if (e.type !== 'routine') return e.nextDate;
+  if (e.repeatMode === 'none') return ''; // разовая: сделали — и больше не напоминаем
   return e.repeatMode !== 'date' ? addInterval(e.date, e.every, e.unit) : e.nextDate;
 }
 

@@ -426,3 +426,6 @@ main {
 .share p { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
 .share .hint { margin: 8px 0 0; }
 .share .hint { word-break: break-all; }
+
+/* Три варианта повтора в одну строку на узком экране */
+.repeat .seg label { flex: auto; padding: 10px 6px; font-size: 14px; white-space: nowrap; }

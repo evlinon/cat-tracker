@@ -24,6 +24,12 @@ async function collect(cat) {
       }
     }
   }
+  // Пора взвеситься: последнему весу больше месяца
+  const [lastWeight] = await health.listEntries(cat.id, 'weight');
+  if (lastWeight) {
+    const due = health.addInterval(lastWeight.date, 1, 'months');
+    if (daysUntil(due) <= 0) items.push({ cat, type: 'weight', entry: lastWeight, due, title: 'пора взвесить' });
+  }
   const foods = health.currentFoods(await health.listEntries(cat.id, 'food'));
   for (const f of foods) {
     if (!f.packDate || !f.packDays) continue;
@@ -39,6 +45,7 @@ function whenText(item) {
   if (item.type === 'food') {
     return d <= 0 ? 'Пачка, наверное, уже закончилась' : `Пачка закончится примерно ${formatDate(item.due)}`;
   }
+  if (item.type === 'weight') return `Взвешивали ${formatDate(item.entry.date)}`;
   if (d < 0) return `Просрочено на ${-d} дн.`;
   if (d === 0) return 'Сегодня';
   return `Через ${d} дн., ${formatDate(item.due)}`;
@@ -64,7 +71,14 @@ export async function renderUpcoming(box, cats, onChange) {
 
     // Кнопка «готово»: для процедуры — «Сделано», для корма — «Купили»,
     // для прививки — только если её ещё ни разу не делали
-    if (item.type !== 'vaccine' || item.entry.planned === 'yes') {
+    if (item.type === 'weight') {
+      // «Взвесить» просто открывает анкету нового веса
+      const weigh = document.createElement('button');
+      weigh.className = 'mini-btn';
+      weigh.textContent = 'Взвесить';
+      weigh.onclick = () => (location.hash = `entry/${item.cat.id}/weight`);
+      li.append(weigh);
+    } else if (item.type !== 'vaccine' || item.entry.planned === 'yes') {
       const done = document.createElement('button');
       done.className = 'mini-btn';
       done.textContent = item.type === 'food' ? 'Купили' : 'Сделано';
@@ -153,7 +167,7 @@ function buildIcs(item) {
   const e = item.entry;
   // Процедура повторяется: один раз добавила — календарь напоминает всегда
   const freq = { days: 'DAILY', weeks: 'WEEKLY', months: 'MONTHLY' }[e.unit] || 'MONTHLY';
-  const rrule = item.type === 'routine' && e.repeatMode !== 'date'
+  const rrule = item.type === 'routine' && !['date', 'none'].includes(e.repeatMode)
     ? [`RRULE:FREQ=${freq};INTERVAL=${e.every}`] : [];
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Moi koty//RU', 'CALSCALE:GREGORIAN',
