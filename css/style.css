@@ -420,3 +420,8 @@ main {
   z-index: 50;
 }
 .toast .link-btn { color: #ffc89a; font-weight: 600; }
+
+/* Этап 6: приглашение */
+.share { margin: 24px 0; }
+.share p { color: var(--muted); font-size: 14px; }
+.share .hint { word-break: break-all; }

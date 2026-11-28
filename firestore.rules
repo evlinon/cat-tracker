@@ -13,9 +13,15 @@ service cloud.firestore {
       allow read, delete: if request.auth != null && request.auth.uid in resource.data.members;
       // новый кот: в списке только тот, кто его создаёт
       allow create: if request.auth != null && request.resource.data.members == [request.auth.uid];
-      // изменения: список members менять нельзя (приглашение добавим отдельно)
+      // изменения: тот, кто ведёт кота, может менять всё, кроме списка members
       allow update: if request.auth != null && request.auth.uid in resource.data.members
         && request.resource.data.members == resource.data.members;
+      // приглашение: новый человек добавляет только себя и только с верным кодом
+      allow update: if request.auth != null
+        && resource.data.get('inviteCode', '') != ''
+        && request.resource.data.joinCode == resource.data.inviteCode
+        && request.resource.data.members == resource.data.members.concat([request.auth.uid])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberNames', 'joinCode']);
 
       // записи о здоровье — тем же людям, что и кот
       match /health/{entryId} {
