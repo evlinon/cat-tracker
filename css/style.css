@@ -400,3 +400,23 @@ main {
 .account { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line, #eee); text-align: center; }
 .account p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
 .account small { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+
+/* «Сделано»: вопрос «Точно?» в строке напоминания и плашка «Отменить» */
+.reminder-ask { flex: 1; display: flex; align-items: center; gap: 8px; }
+.reminder-ask span { flex: 1; min-width: 0; font-weight: 600; }
+.mini-yes { background: var(--accent); border-color: var(--accent); color: #fff; }
+.toast {
+  position: fixed;
+  left: 16px; right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #3a2e28;
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+  z-index: 50;
+}
+.toast .link-btn { color: #ffc89a; font-weight: 600; }

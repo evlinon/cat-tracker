@@ -94,12 +94,14 @@ export async function listEntries(catId, type) {
 export const getEntry = (id) => storage.getOne('health', id);
 export const deleteEntry = (id) => storage.remove('health', id);
 
-export function saveEntry(entry) {
+// Возвращает id записи (в облаке storage.save ничего не возвращает)
+export async function saveEntry(entry) {
   const item = { ...entry, id: entry.id || crypto.randomUUID() };
   if (item.type === 'weight') item.kg = Number(item.kg);
   if (item.type === 'food') item.kcal = item.kcal ? Number(item.kcal) : '';
   if (item.type === 'routine') item.every = Number(item.every) || '';
-  return storage.save('health', item);
+  await storage.save('health', item);
+  return item.id;
 }
 
 // Когда удаляем кота, удаляем и его записи
