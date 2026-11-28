@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4a261">
+  <title>Мои коты</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <!-- iPhone: иконка и вид «как приложение» при добавлении на главный экран -->
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Мои коты">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Шапка: заголовок и кнопка «Назад» -->
+  <header class="topbar">
+    <button id="back-btn" class="icon-btn" aria-label="Назад" hidden>‹</button>
+    <h1 id="title">Мои коты</h1>
+    <!-- Кнопка видна только на карточке кота -->
+    <button id="edit-btn" class="top-action" hidden>Изменить</button>
+  </header>
+
+  <main>
+    <!-- Экран 1: список котов -->
+    <section id="view-list" class="view">
+      <!-- Этап 4: ближайшие дела по всем котам -->
+      <div id="upcoming"></div>
+      <ul id="cat-list" class="cat-list"></ul>
+      <p id="empty" class="empty" hidden>
+        Здесь пока пусто.<br>Добавь своего первого кота 🐾
+      </p>
+      <button id="add-btn" class="btn btn-primary btn-wide">+ Добавить кота</button>
+    </section>
+
+    <!-- Экран 2: анкета (добавить или изменить) -->
+    <section id="view-form" class="view" hidden>
+      <form id="cat-form">
+        <label class="photo-pick">
+          <img id="photo-preview" alt="" hidden>
+          <span id="photo-placeholder">📷<br>Добавить фото</span>
+          <input id="photo-input" type="file" accept="image/*" hidden>
+        </label>
+
+        <label class="field">
+          <span>Кличка *</span>
+          <input name="name" required maxlength="40" placeholder="Например, Мурка">
+        </label>
+
+        <div class="field">
+          <span>Дата рождения</span>
+          <input name="birthDate" type="date" aria-label="Дата рождения">
+          <!-- Если дата неизвестна: примерный возраст -->
+          <div id="age-inputs" class="age-inputs" hidden>
+            <input name="ageYears" type="number" inputmode="numeric" min="0" max="30" placeholder="0" aria-label="Лет"> лет
+            <input name="ageMonths" type="number" inputmode="numeric" min="0" max="11" placeholder="0" aria-label="Месяцев"> мес.
+          </div>
+          <button type="button" id="age-toggle" class="link-btn">Не знаю дату — укажу примерный возраст</button>
+        </div>
+
+        <label class="field">
+          <span>Порода</span>
+          <input name="breed" maxlength="60" placeholder="Например, британская">
+        </label>
+
+        <label class="field">
+          <span>Образ жизни</span>
+          <select name="lifestyle">
+            <option value="neutered">Стерилизован(а), живёт дома</option>
+            <option value="intact">Не стерилизован(а)</option>
+            <option value="active">Очень активный, гуляет на улице</option>
+            <option value="diet">Нужно похудеть</option>
+          </select>
+          <small>Нужно, чтобы точнее посчитать норму корма</small>
+        </label>
+
+        <label class="field">
+          <span>Нельзя давать</span>
+          <textarea name="forbidden" maxlength="300" placeholder="Аллергии и запреты, например: курица, молоко"></textarea>
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-wide">Сохранить</button>
+      </form>
+    </section>
+
+    <!-- Экран 3: карточка кота -->
+    <section id="view-cat" class="view" hidden>
+      <div class="profile">
+        <div id="profile-photo" class="avatar avatar-big"></div>
+        <h2 id="profile-name"></h2>
+        <p id="profile-age" class="age"></p>
+      </div>
+      <!-- Аллергии и запреты: красная плашка, видна сразу -->
+      <div id="profile-forbidden" class="warning" hidden>
+        <strong>⚠️ Нельзя давать</strong>
+        <p></p>
+      </div>
+      <dl class="facts">
+        <dt>Дата рождения</dt><dd id="profile-birth"></dd>
+        <dt>Порода</dt><dd id="profile-breed"></dd>
+      </dl>
+      <!-- Этап 2: плитки журнала здоровья, заполняются из app.js -->
+      <h3 class="section-title">Здоровье</h3>
+      <div id="tiles" class="tiles"></div>
+
+      <!-- Этап 3: питание -->
+      <h3 class="section-title">Питание</h3>
+      <div id="food-tiles" class="tiles"></div>
+
+      <button id="delete-btn" class="btn btn-danger btn-wide">Удалить</button>
+    </section>
+
+    <!-- Экран 4: список записей одного вида (прививки, визиты или вес) -->
+    <section id="view-health" class="view" hidden>
+      <!-- Над списком: график веса или норма корма -->
+      <div id="extra"></div>
+      <ul id="entry-list" class="entry-list"></ul>
+      <p id="entry-empty" class="empty" hidden>Записей пока нет</p>
+      <button id="add-entry-btn" class="btn btn-primary btn-wide">+ Добавить</button>
+    </section>
+
+    <!-- Экран 5: анкета записи. Поля создаются из описания в health.js -->
+    <section id="view-entry" class="view" hidden>
+      <form id="entry-form">
+        <!-- Этап 5: сканер заключения, виден только в новом визите -->
+        <div id="scan-box" hidden>
+          <label class="btn btn-wide scan-btn">📷 Сканировать заключение
+            <input id="scan-input" type="file" accept="image/*" hidden>
+          </label>
+          <p id="scan-status" class="scan-status"></p>
+          <div id="scan-extra"></div>
+        </div>
+        <div id="entry-fields"></div>
+        <button type="submit" class="btn btn-primary btn-wide">Сохранить</button>
+      </form>
+      <button id="delete-entry-btn" class="btn btn-danger btn-wide" hidden>Удалить запись</button>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

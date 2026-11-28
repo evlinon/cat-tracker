@@ -1,0 +1,380 @@
+/* Цвета задаём один раз здесь, чтобы потом легко поменять */
+:root {
+  --bg: #fdf8f3;
+  --card: #ffffff;
+  --text: #2b2420;
+  --muted: #8a7f77;
+  --accent: #f4a261;
+  --accent-dark: #e07b39;
+  --danger: #d9534f;
+  --line: #efe6dd;
+  --radius: 16px;
+}
+
+* { box-sizing: border-box; }
+/* hidden всегда прячет, даже если у элемента свой display */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+main {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+}
+
+/* Шапка */
+.topbar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  z-index: 1;
+}
+.topbar h1 { margin: 0; font-size: 22px; }
+.icon-btn {
+  border: 0;
+  background: none;
+  font-size: 32px;
+  line-height: 1;
+  padding: 0 8px 4px 0;
+  color: var(--accent-dark);
+}
+
+/* Кнопки */
+.btn {
+  display: block;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  padding: 14px;
+  border-radius: var(--radius);
+}
+.btn-wide { width: 100%; margin-top: 12px; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:active { background: var(--accent-dark); }
+.btn-danger { color: var(--danger); }
+
+/* Список котов */
+.cat-list { list-style: none; margin: 0; padding: 0; }
+.cat-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  margin-bottom: 10px;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+  cursor: pointer;
+}
+.cat-item strong { display: block; font-size: 18px; }
+.cat-item small { color: var(--muted); }
+.empty { text-align: center; color: var(--muted); margin: 48px 0 24px; }
+
+/* Круглое фото */
+.avatar {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--line) center / cover no-repeat;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+}
+.avatar-big { width: 140px; height: 140px; font-size: 64px; margin: 8px auto 12px; }
+
+/* Анкета */
+.field { display: block; margin-bottom: 14px; }
+.field span { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+.field input {
+  width: 100%;
+  font: inherit;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+}
+.field input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+.photo-pick {
+  display: grid;
+  place-items: center;
+  width: 140px;
+  height: 140px;
+  margin: 8px auto 20px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 2px dashed var(--line);
+  overflow: hidden;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.photo-pick img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Карточка кота */
+.profile { text-align: center; }
+.profile h2 { margin: 0; font-size: 26px; }
+.age { color: var(--accent-dark); font-weight: 600; margin: 4px 0 20px; }
+.facts {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 4px 16px;
+  margin: 0;
+}
+.facts dt { font-size: 14px; color: var(--muted); padding-top: 12px; }
+.facts dd { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.facts dd:last-child { border-bottom: 0; }
+
+/* ---------- Этап 2: журнал здоровья ---------- */
+.section-title { margin: 24px 0 8px; font-size: 18px; }
+
+.tiles { display: grid; gap: 10px; }
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-left: 4px solid transparent;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.tile-icon { font-size: 28px; }
+.tile small, .entry-item small { display: block; color: var(--muted); font-size: 14px; }
+.tile .label { display: block; font-size: 13px; color: var(--muted); }
+.tile::after { content: '›'; margin-left: auto; font-size: 26px; color: var(--muted); }
+
+/* Подсветка: скоро — оранжевая, просрочено — красная */
+.tile.soon, .entry-item.soon { border-left-color: var(--accent); }
+.tile.soon small, .entry-item.soon .status { color: var(--accent-dark); }
+.tile.red, .entry-item.red { border-left-color: var(--danger); }
+.tile.red small, .entry-item.red .status { color: var(--danger); }
+
+.entry-list { list-style: none; margin: 0; padding: 0; }
+.entry-item {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: var(--card);
+  border-left: 4px solid transparent;
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+  cursor: pointer;
+}
+.entry-item strong { display: block; }
+.entry-item .notes { margin: 6px 0 0; font-size: 15px; white-space: pre-wrap; }
+
+.field textarea {
+  width: 100%;
+  min-height: 120px;
+  font: inherit;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  resize: vertical;
+}
+
+/* Плашка «Нельзя давать» */
+.warning {
+  background: #fdecea;
+  color: #8a2c28;
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  margin-bottom: 12px;
+}
+.warning p { margin: 4px 0 0; white-space: pre-wrap; }
+
+.field small { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+.field select {
+  width: 100%;
+  font: inherit;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+}
+
+/* Норма корма */
+.norm {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.norm strong { font-size: 20px; color: var(--accent-dark); }
+.norm p { margin: 6px 0 0; font-size: 15px; }
+.norm .hint { color: var(--muted); font-size: 13px; }
+
+/* График веса */
+.chart {
+  display: block;
+  width: 100%;
+  margin-bottom: 14px;
+  background: var(--card);
+  border-radius: var(--radius);
+}
+.chart polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.chart circle { fill: var(--accent-dark); }
+.chart .grid { stroke: var(--line); }
+.chart text { font-size: 11px; fill: var(--muted); }
+
+/* Этап 5: сканер заключения */
+.scan-btn { display: block; text-align: center; margin: 0 0 4px; border-style: dashed; }
+.scan-status { color: var(--muted); font-size: 14px; margin: 4px 0 8px; }
+.scan-offer { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; }
+
+/* ---------- Этап 4: напоминания ---------- */
+#upcoming .section-title { margin-top: 0; }
+.reminders { list-style: none; margin: 0 0 20px; padding: 0; }
+.reminder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 14px;
+  margin-bottom: 8px;
+  background: var(--card);
+  border-left: 4px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+}
+.reminder.soon { border-left-color: var(--accent); }
+.reminder.red { border-left-color: var(--danger); }
+.reminder.red small { color: var(--danger); }
+.reminder-text { flex: 1; min-width: 0; cursor: pointer; }
+.reminder-text strong { display: block; font-size: 16px; }
+.reminder-text small { color: var(--muted); font-size: 14px; }
+.mini-btn {
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 12px;
+}
+
+/* ---------- Правки после предпросмотра ---------- */
+.top-action {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--accent-dark);
+  font: inherit;
+  font-weight: 600;
+  padding: 6px 0 6px 12px;
+}
+.link-btn {
+  border: 0;
+  background: none;
+  color: var(--accent-dark);
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 0 0;
+}
+.age-inputs { display: flex; align-items: center; gap: 8px; }
+.age-inputs input { width: 80px; }
+
+/* Обрезка фото */
+.cropper {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  background: rgba(20, 16, 14, .92);
+  color: #fff;
+}
+.cropper-title { margin: 0; font-weight: 600; }
+.crop-box { position: relative; overflow: hidden; border-radius: 4px; touch-action: none; }
+.crop-box canvas { display: block; cursor: grab; touch-action: none; }
+.crop-mask {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, .55);
+  outline: 2px solid rgba(255, 255, 255, .8);
+  pointer-events: none;
+}
+.crop-zoom { display: flex; align-items: center; gap: 8px; width: min(320px, 100%); }
+.crop-zoom input { flex: 1; accent-color: var(--accent); }
+.crop-actions { display: flex; gap: 12px; width: min(320px, 100%); }
+.crop-actions .btn { flex: 1; }
+
+/* Калькулятор корма */
+.calc-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.calc-name { flex: 1; min-width: 0; }
+.calc-name b, .calc-name small { display: block; }
+.calc-name small { color: var(--muted); font-size: 13px; }
+.calc-row input {
+  width: 84px;
+  font: inherit;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: right;
+}
+.calc-result { font-size: 14px; color: var(--muted); }
+
+/* Удаление: вторая стадия «нажми ещё раз» */
+.btn-danger.armed { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+.type-desc { margin: 0 0 14px; padding: 12px 14px; background: var(--card); border-radius: var(--radius); color: var(--muted); font-size: 15px; }
+
+/* Поле «Когда повторять» у процедур */
+.seg { display: flex; gap: 6px; margin-bottom: 8px; }
+.seg label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 15px;
+}
+.seg label:has(input:checked) { border-color: var(--accent); background: #fff3e8; }
+.repeat-every, .repeat-date { display: flex; align-items: center; gap: 8px; }
+.repeat-every input { width: 72px; flex: none; }
+.repeat-every select, .repeat-date input { flex: 1; min-width: 0; }
+.repeat input, .repeat select {
+  font: inherit;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+}

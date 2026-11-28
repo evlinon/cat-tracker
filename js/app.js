@@ -1,0 +1,332 @@
+// Главный файл: переключает экраны и реагирует на нажатия.
+import { listCats, getCat, saveCat, deleteCat, ageText, formatDate, birthFromAge, ageParts } from './cats.js';
+import { cropPhoto } from './cropper.js';
+import * as health from './health.js';
+import { renderNorm } from './food.js';
+import { recognize, parseVisit } from './scanner.js';
+import { renderUpcoming } from './reminders.js';
+import { repeatField } from './repeat.js';
+
+const $ = (id) => document.getElementById(id);
+
+let currentCatId = null; // какой кот сейчас открыт
+let formPhoto = '';      // фото, выбранное в анкете
+
+// ---------- Переключение экранов ----------
+// Адрес страницы хранит текущий экран (#cat/123), поэтому
+// кнопка «Назад» на телефоне тоже работает.
+function show(view, title) {
+  for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${view}`;
+  $('title').textContent = title;
+  $('back-btn').hidden = view === 'list';
+  $('edit-btn').hidden = view !== 'cat'; // «Изменить» — только на карточке кота
+  window.scrollTo(0, 0);
+}
+
+async function route() {
+  const [page, id, type, entryId] = location.hash.slice(1).split('/');
+  if (page === 'new') return openForm(null);
+  if (page === 'edit') return openForm(await getCat(id));
+  if (page === 'cat') return openCat(id);
+  if (page === 'health') return openHealth(id, type);
+  if (page === 'entry') return openEntry(id, type, entryId);
+  return openList();
+}
+window.addEventListener('hashchange', route);
+$('back-btn').onclick = () => history.back();
+
+// ---------- Фото: картинка или лапка, если фото нет ----------
+function setAvatar(el, cat) {
+  el.style.backgroundImage = cat.photo ? `url(${cat.photo})` : '';
+  el.textContent = cat.photo ? '' : '🐱';
+}
+
+// ---------- Экран 1: список ----------
+async function openList() {
+  const cats = await listCats();
+  const list = $('cat-list');
+  list.innerHTML = '';
+  for (const cat of cats) {
+    const li = document.createElement('li');
+    li.className = 'cat-item';
+    li.innerHTML = '<div class="avatar"></div><div><strong></strong><small></small></div>';
+    setAvatar(li.querySelector('.avatar'), cat);
+    li.querySelector('strong').textContent = cat.name; // textContent безопасен для любого текста
+    const age = ageText(cat.birthDate);
+    li.querySelector('small').textContent = [cat.birthApprox && age ? `≈ ${age}` : age, cat.breed].filter(Boolean).join(' · ');
+    li.onclick = () => (location.hash = `cat/${cat.id}`);
+    list.append(li);
+  }
+  $('empty').hidden = cats.length > 0;
+  await renderUpcoming($('upcoming'), cats, openList); // блок «Скоро»
+  show('list', 'Мои коты');
+}
+$('add-btn').onclick = () => (location.hash = 'new');
+
+// ---------- Экран 2: анкета ----------
+function openForm(cat) {
+  const form = $('cat-form');
+  form.reset();
+  currentCatId = cat ? cat.id : null;
+  form.name.value = cat?.name || '';
+  form.birthDate.value = cat?.birthDate || '';
+  form.birthDate.max = new Date().toISOString().slice(0, 10); // нельзя выбрать будущее
+  // если раньше указывали примерный возраст — показываем его
+  setAgeMode(!!cat?.birthApprox);
+  if (cat?.birthApprox) {
+    const { years, months } = ageParts(cat.birthDate);
+    form.ageYears.value = years;
+    form.ageMonths.value = months;
+  }
+  form.breed.value = cat?.breed || '';
+  form.forbidden.value = cat?.forbidden || '';
+  form.lifestyle.value = cat?.lifestyle || 'neutered';
+  setFormPhoto(cat?.photo || '');
+  show('form', cat ? 'Изменить' : 'Новый кот');
+}
+
+function setFormPhoto(photo) {
+  formPhoto = photo;
+  $('photo-preview').src = photo;
+  $('photo-preview').hidden = !photo;
+  $('photo-placeholder').hidden = !!photo;
+}
+
+$('photo-input').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = ''; // чтобы то же фото можно было выбрать снова
+  if (!file) return;
+  const photo = await cropPhoto(file); // окно обрезки кругом
+  if (photo) setFormPhoto(photo);
+};
+
+// Переключатель «точная дата» ↔ «примерный возраст»
+let ageMode = false;
+function setAgeMode(on) {
+  ageMode = on;
+  $('cat-form').birthDate.hidden = on;
+  $('age-inputs').hidden = !on;
+  $('age-toggle').textContent = on ? 'Знаю точную дату рождения' : 'Не знаю дату — укажу примерный возраст';
+}
+$('age-toggle').onclick = () => setAgeMode(!ageMode);
+
+$('cat-form').onsubmit = async (e) => {
+  e.preventDefault(); // не перезагружать страницу
+  const form = e.target;
+  const cat = await saveCat({
+    id: currentCatId,
+    name: form.name.value,
+    // примерный возраст превращаем в примерную дату рождения
+    birthDate: ageMode
+      ? (form.ageYears.value || form.ageMonths.value ? birthFromAge(form.ageYears.value, form.ageMonths.value) : '')
+      : form.birthDate.value,
+    birthApprox: ageMode,
+    breed: form.breed.value,
+    forbidden: form.forbidden.value,
+    lifestyle: form.lifestyle.value,
+    photo: formPhoto,
+  });
+  location.replace(`#cat/${cat.id}`); // replace: «Назад» не вернёт в анкету
+};
+
+// ---------- Экран 3: карточка ----------
+async function openCat(id) {
+  const cat = await getCat(id);
+  if (!cat) return (location.hash = '');
+  currentCatId = cat.id;
+  setAvatar($('profile-photo'), cat);
+  $('profile-name').textContent = cat.name;
+  const age = ageText(cat.birthDate);
+  $('profile-age').textContent = cat.birthApprox && age ? `≈ ${age}` : age;
+  $('profile-birth').textContent = !cat.birthDate ? 'не указана'
+    : cat.birthApprox ? 'неизвестна, возраст примерный' : formatDate(cat.birthDate);
+  $('profile-breed').textContent = cat.breed || 'не указана';
+  $('profile-forbidden').hidden = !cat.forbidden;
+  $('profile-forbidden').querySelector('p').textContent = cat.forbidden || '';
+  await renderTiles(cat.id);
+  show('cat', cat.name);
+}
+
+// Плитки журнала (прививки, визиты, вес, корма) с последней записью
+async function renderTiles(catId) {
+  const boxes = { health: $('tiles'), food: $('food-tiles') }; // два раздела
+  for (const box of Object.values(boxes)) box.innerHTML = '';
+  for (const [type, info] of Object.entries(health.TYPES)) {
+    const box = boxes[info.section];
+    const sum = health.tileSummary(type, await health.listEntries(catId, type));
+    const btn = document.createElement('button');
+    btn.className = `tile ${sum.level || ''}`;
+    btn.innerHTML = '<span class="tile-icon"></span><span><span class="label"></span><strong></strong><small></small></span>';
+    btn.querySelector('.tile-icon').textContent = info.icon;
+    btn.querySelector('.label').textContent = info.title;
+    btn.querySelector('strong').textContent = sum.main;
+    btn.querySelector('small').textContent = sum.sub;
+    btn.onclick = () => (location.hash = `health/${catId}/${type}`);
+    box.append(btn);
+  }
+}
+
+$('edit-btn').onclick = () => (location.hash = `edit/${currentCatId}`);
+$('delete-btn').onclick = async () => {
+  if (!armed($('delete-btn'))) return;
+  await health.deleteAllForCat(currentCatId);
+  await deleteCat(currentCatId);
+  location.replace('#');
+};
+
+// ---------- Экран 4: список записей ----------
+let healthType = null; // какой вид записей открыт: vaccine, visit или weight
+let currentEntry = null;
+
+async function openHealth(catId, type) {
+  const info = health.TYPES[type];
+  if (!info) return (location.hash = '');
+  currentCatId = catId;
+  healthType = type;
+  const entries = await health.listEntries(catId, type);
+  if (type === 'food') entries.sort((x, y) => !!x.endDate - !!y.endDate); // сначала то, что ест сейчас
+
+  // Над списком: для веса — график, для кормов — норма в день
+  $('extra').innerHTML = '';
+  // Пояснение, что это за раздел (есть у «Процедур»)
+  if (info.description) $('extra').insertAdjacentHTML('beforeend', '<p class="type-desc"></p>');
+  if (info.description) $('extra').querySelector('.type-desc').textContent = info.description;
+  if (type === 'weight') $('extra').insertAdjacentHTML('beforeend', health.weightChart(entries));
+  if (type === 'food') {
+    const [cat, weights] = await Promise.all([getCat(catId), health.listEntries(catId, 'weight')]);
+    renderNorm($('extra'), cat, weights[0], health.currentFoods(entries));
+  }
+
+  const list = $('entry-list');
+  list.innerHTML = '';
+  for (const e of entries) {
+    const t = health.entryText(type, e, entries);
+    const li = document.createElement('li');
+    li.className = `entry-item ${t.status?.level || ''}`;
+    li.innerHTML = '<strong></strong><small></small>';
+    li.querySelector('strong').textContent = t.main;
+    li.querySelector('small').textContent = t.sub;
+    if (t.status) li.insertAdjacentHTML('beforeend', '<small class="status"></small>');
+    if (t.status) li.querySelector('.status').textContent = t.status.text;
+    if (t.notes) li.insertAdjacentHTML('beforeend', '<p class="notes"></p>');
+    if (t.notes) li.querySelector('.notes').textContent = t.notes;
+    li.onclick = () => (location.hash = `entry/${catId}/${type}/${e.id}`);
+    list.append(li);
+  }
+  $('entry-empty').hidden = entries.length > 0;
+  show('health', info.title);
+}
+$('add-entry-btn').onclick = () => (location.hash = `entry/${currentCatId}/${healthType}`);
+
+// ---------- Экран 5: анкета записи ----------
+// Поля берутся из описания в health.js, поэтому одна анкета
+// подходит и для прививки, и для визита, и для веса.
+async function openEntry(catId, type, entryId) {
+  const info = health.TYPES[type];
+  if (!info) return (location.hash = '');
+  currentCatId = catId;
+  healthType = type;
+  currentEntry = entryId ? await health.getEntry(entryId) : null;
+  const today = new Date().toISOString().slice(0, 10);
+
+  const box = $('entry-fields');
+  box.innerHTML = '';
+  for (const f of info.fields) {
+    // особое поле «Когда повторять» у процедур
+    if (f.type === 'repeat') { box.append(repeatField(currentEntry)); continue; }
+    const label = document.createElement('label');
+    label.className = 'field';
+    label.innerHTML = '<span></span>';
+    label.querySelector('span').textContent = f.label;
+    const tag = f.type === 'textarea' || f.type === 'select' ? f.type : 'input';
+    const input = document.createElement(tag);
+    if (tag === 'input') input.type = f.type;
+    // выпадающий список: добавляем варианты
+    for (const o of f.options || []) input.add(new Option(o.label, o.value));
+    input.name = f.key;
+    input.required = !!f.required;
+    if (f.placeholder) input.placeholder = f.placeholder;
+    if (f.type === 'number') Object.assign(input, { step: f.step, min: f.min, max: f.max, inputMode: 'decimal' });
+    if (f.type === 'date' && !f.allowFuture) input.max = today;
+    // новая запись: дата по умолчанию — сегодня
+    input.value = currentEntry ? currentEntry[f.key] ?? '' : (f.key === 'date' ? today : '');
+    label.append(input);
+    if (f.hint) label.insertAdjacentHTML('beforeend', `<small>${f.hint}</small>`); // подсказка под полем
+    box.append(label);
+  }
+  // сканер показываем только для нового визита
+  $('scan-box').hidden = type !== 'visit' || !!currentEntry;
+  $('scan-status').textContent = '';
+  $('scan-extra').innerHTML = '';
+  scanned = null;
+  $('delete-entry-btn').hidden = !currentEntry;
+  show('entry', currentEntry ? info.one : `${info.one}: новая запись`);
+}
+
+// ---------- Сканер заключения (этап 5) ----------
+let scanned = null; // что сканер нашёл в последнем фото
+
+$('scan-input').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = ''; // чтобы можно было выбрать то же фото ещё раз
+  if (!file) return;
+  const status = $('scan-status');
+  try {
+    const text = await recognize(file, (msg) => (status.textContent = msg));
+    scanned = parseVisit(text);
+  } catch (err) {
+    status.textContent = err.message;
+    return;
+  }
+  // заполняем найденные поля, остальные не трогаем
+  const form = $('entry-form');
+  for (const key of ['date', 'clinic', 'reason', 'notes']) {
+    if (scanned[key]) form.elements[key].value = scanned[key];
+  }
+  status.textContent = 'Готово! Проверь поля и поправь, если что-то не так.';
+
+  // если нашлись вес или прививка — предлагаем добавить их галочкой
+  const box = $('scan-extra');
+  box.innerHTML = '';
+  const offers = [];
+  if (scanned.weight) offers.push(['weight', `Добавить вес ${scanned.weight.kg} кг`]);
+  if (scanned.vaccine) offers.push(['vaccine', `Добавить прививку «${scanned.vaccine.title}»`]);
+  for (const [kind, text] of offers) {
+    const label = document.createElement('label');
+    label.className = 'scan-offer';
+    label.innerHTML = `<input type="checkbox" data-kind="${kind}" checked> <span></span>`;
+    label.querySelector('span').textContent = text;
+    box.append(label);
+  }
+};
+
+$('entry-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target)); // все поля анкеты разом
+  await health.saveEntry({ ...data, id: currentEntry?.id, catId: currentCatId, type: healthType });
+  // отмеченные галочки сканера: сохраняем вес и прививку с датой визита
+  for (const box of $('scan-extra').querySelectorAll('input:checked')) {
+    const kind = box.dataset.kind;
+    await health.saveEntry({ ...scanned[kind], date: data.date, catId: currentCatId, type: kind });
+  }
+  history.back(); // возвращаемся к списку
+};
+
+$('delete-entry-btn').onclick = async () => {
+  if (!armed($('delete-entry-btn'))) return;
+  await health.deleteEntry(currentEntry.id);
+  history.back();
+};
+
+// Удаление в два нажатия: первое «взводит» кнопку, второе удаляет.
+// (Окно confirm() работает не везде, например в предпросмотре.)
+function armed(btn) {
+  if (btn.classList.contains('armed')) return true;
+  const text = btn.textContent;
+  btn.classList.add('armed');
+  btn.textContent = 'Нажми ещё раз, чтобы удалить';
+  setTimeout(() => { btn.classList.remove('armed'); btn.textContent = text; }, 3000);
+  return false;
+}
+
+route();
