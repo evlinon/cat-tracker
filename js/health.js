@@ -30,8 +30,9 @@ export const TYPES = {
     section: 'health', title: 'Прививки', icon: '💉', one: 'Прививка',
     fields: [
       { key: 'title', label: 'Название *', type: 'text', required: true, placeholder: 'Например, комплексная' },
-      { key: 'date', label: 'Дата прививки *', type: 'date', required: true },
-      { key: 'nextDate', label: 'Следующая прививка', type: 'date', allowFuture: true },
+      // «уже делали» — дата прививки, «ещё не делали» — дата первой (см. repeat.js)
+      { key: 'when', type: 'when', done: 'Дата прививки *', first: 'Запланировать на *' },
+      { key: 'nextDate', label: 'Следующая прививка', type: 'date', allowFuture: true, onlyDone: true },
     ],
   },
   visit: {
@@ -98,10 +99,10 @@ export async function saveEntry(entry) {
   const item = { ...entry, id: entry.id || crypto.randomUUID() };
   if (item.type === 'weight') item.kg = Number(item.kg);
   if (item.type === 'food') item.kcal = item.kcal ? Number(item.kcal) : '';
-  if (item.type === 'routine') {
-    item.every = Number(item.every) || '';
+  if (item.type === 'routine') item.every = Number(item.every) || '';
+  if (item.type === 'routine' || item.type === 'vaccine') {
     // Запланировано впервые: для сортировки считаем датой записи дату первого раза
-    if (item.planned === 'yes') item.date = item.firstDate;
+    if (item.planned === 'yes') { item.date = item.firstDate; if (item.type === 'vaccine') item.nextDate = ''; }
     else { item.planned = ''; item.firstDate = ''; }
   }
   await storage.save('health', item);
@@ -147,8 +148,8 @@ export function addInterval(date, n, unit) {
 // Когда следующий раз: у прививки дата указана; у процедуры
 // либо указана, либо считается «последний раз + интервал»
 export function nextDue(e) {
-  if (e.type !== 'routine') return e.nextDate;
   if (e.planned === 'yes') return e.firstDate; // ещё не делали — ждём первый раз
+  if (e.type !== 'routine') return e.nextDate;
   return e.repeatMode !== 'date' ? addInterval(e.date, e.every, e.unit) : e.nextDate;
 }
 
@@ -161,8 +162,8 @@ export function latestPerTitle(entries) {
   return [...latest.values()];
 }
 
-// Статус процедуры: у запланированной впервые пишем «Первый раз…» вместо «Следующая…»
-function routineStatus(e) {
+// Статус: у запланированной впервые пишем «Первый раз…» вместо «Следующая…»
+function plannedStatus(e) {
   const st = nextDateStatus(nextDue(e));
   if (st && e.planned === 'yes') st.text = st.text.replace('Следующая', 'Первый раз');
   return st;
@@ -180,7 +181,7 @@ export function tileSummary(type, entries) {
   const last = entries[0];
   if (type === 'vaccine' || type === 'routine') {
     const next = nearestDue(entries);
-    const st = next && (type === 'routine' ? routineStatus(next) : nextDateStatus(nextDue(next)));
+    const st = next && plannedStatus(next);
     return { main: next ? next.title : last.title, sub: st ? st.text : `Сделано ${formatDate(last.date)}`, level: st?.level };
   }
   if (type === 'visit') return { main: formatDate(last.date), sub: last.reason || last.clinic || '' };
@@ -204,12 +205,13 @@ export function tileSummary(type, entries) {
 export function entryText(type, e, all = []) {
   if (type === 'vaccine') {
     const redone = all.some((o) => o !== e && o.title.toLowerCase() === e.title.toLowerCase() && o.date > e.date);
+    if (e.planned === 'yes') return { main: e.title, sub: 'Ещё не делали', status: plannedStatus(e) };
     return { main: e.title, sub: formatDate(e.date), status: redone ? null : nextDateStatus(e.nextDate) };
   }
   if (type === 'routine') {
     const redone = all.some((o) => o !== e && o.title.toLowerCase() === e.title.toLowerCase() && o.date > e.date);
     const done = e.planned === 'yes' ? 'Ещё не делали, потом' : `Сделано ${formatDate(e.date)} ·`;
-    return { main: e.title, sub: `${done} ${repeatText(e, formatDate)}`, status: redone ? null : routineStatus(e), notes: e.notes };
+    return { main: e.title, sub: `${done} ${repeatText(e, formatDate)}`, status: redone ? null : plannedStatus(e), notes: e.notes };
   }
   if (type === 'visit') return { main: formatDate(e.date), sub: [e.reason, e.clinic].filter(Boolean).join(' · '), notes: e.notes };
   if (type === 'food') {

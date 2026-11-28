@@ -8,11 +8,11 @@ const UNITS = [
   { value: 'months', label: 'месяцев' },
 ];
 
-export function repeatField(entry) {
-  const wrap = document.createElement('div');
-
-  // Сначала: уже делали (указываем последний раз) или ещё нет
-  // (планируем первый раз). У старых записей planned нет — значит «уже делали».
+// «Уже делали / Ещё не делали» и дата: последний раз или первый раз.
+// Общий блок для процедур и прививок. У старых записей planned нет —
+// значит «уже делали». Поля с классом only-done в той же анкете
+// (например, «Следующая прививка») видны только для «уже делали».
+export function whenField(entry, doneLabel, firstLabel, onSync = () => {}) {
   const when = document.createElement('div');
   when.className = 'field';
   when.innerHTML = `
@@ -20,19 +20,45 @@ export function repeatField(entry) {
       <label><input type="radio" name="planned" value=""> Уже делали</label>
       <label><input type="radio" name="planned" value="yes"> Ещё не делали</label>
     </div>
-    <label class="field when-done"><span>Последний раз *</span>
-      <input name="date" type="date"></label>
-    <label class="field when-first"><span>Первый раз запланировать на *</span>
-      <input name="firstDate" type="date"></label>`;
+    <label class="field when-done"><span></span><input name="date" type="date"></label>
+    <label class="field when-first"><span></span><input name="firstDate" type="date"></label>`;
+  when.querySelector('.when-done span').textContent = doneLabel;
+  when.querySelector('.when-first span').textContent = firstLabel;
   const d = new Date();
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const done = when.querySelector('[name=date]');
   const first = when.querySelector('[name=firstDate]');
-  done.max = today; // «последний раз» не может быть в будущем
+  done.max = today; // «уже делали» не может быть в будущем
+  done.required = first.required = true;
   const planned = entry?.planned === 'yes';
   when.querySelector(`[name=planned][value="${planned ? 'yes' : ''}"]`).checked = true;
   done.value = planned ? '' : entry?.date || today;
   first.value = planned ? entry.firstDate : '';
+
+  function sync() {
+    const isFirst = when.querySelector('[name=planned][value=yes]').checked;
+    show(when.querySelector('.when-done'), !isFirst);
+    show(when.querySelector('.when-first'), isFirst);
+    when.closest('form')?.querySelectorAll('.only-done').forEach((el) => show(el, !isFirst));
+    onSync(isFirst);
+  }
+  when.addEventListener('change', sync);
+  // поля ниже (only-done) появятся в анкете чуть позже — синхронизируем после
+  queueMicrotask(sync);
+  return when;
+}
+
+// Показать или спрятать часть анкеты. Скрытые поля выключаем (disabled):
+// тогда они не обязательны и не попадают в сохранённую запись.
+function show(el, on) {
+  el.hidden = !on;
+  el.querySelectorAll('input, select, textarea').forEach((i) => (i.disabled = !on));
+}
+
+export function repeatField(entry) {
+  const wrap = document.createElement('div');
+  let isFirst = false;
+  const when = whenField(entry, 'Последний раз *', 'Первый раз запланировать на *', (v) => { isFirst = v; sync(); });
 
   const box = document.createElement('div');
   box.className = 'field repeat';
@@ -64,23 +90,15 @@ export function repeatField(entry) {
   next.value = entry?.nextDate || '';
   box.querySelector(`[value=${mode}]`).checked = true;
 
-  // Показываем только нужные строки. Скрытые поля выключаем (disabled):
-  // тогда они не обязательны и не попадают в сохранённую запись.
-  function show(el, on) {
-    el.hidden = !on;
-    el.querySelectorAll('input, select').forEach((i) => (i.disabled = !on));
-  }
+  // Показываем только нужную строку повтора
   function sync() {
-    const isFirst = when.querySelector('[name=planned][value=yes]').checked;
     const isDate = box.querySelector('[value=date]').checked;
-    show(when.querySelector('.when-done'), !isFirst);
-    show(when.querySelector('.when-first'), isFirst);
     box.querySelector('.repeat-label').textContent = isFirst ? 'Потом повторять *' : 'Когда повторять *';
     show(box.querySelector('.repeat-every'), !isDate);
     show(box.querySelector('.repeat-date'), isDate);
-    done.required = first.required = every.required = next.required = true;
+    every.required = next.required = true;
   }
-  wrap.onchange = sync;
+  box.onchange = sync;
   wrap.append(when, box);
   sync();
   return wrap;

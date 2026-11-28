@@ -62,16 +62,17 @@ export async function renderUpcoming(box, cats, onChange) {
     li.querySelector('strong').textContent = `${item.cat.name}: ${item.title}`;
     li.querySelector('small').textContent = whenText(item);
 
-    // Кнопка «готово»: для процедуры — «Сделано», для корма — «Купили»
-    if (item.type !== 'vaccine') {
+    // Кнопка «готово»: для процедуры — «Сделано», для корма — «Купили»,
+    // для прививки — только если её ещё ни разу не делали
+    if (item.type !== 'vaccine' || item.entry.planned === 'yes') {
       const done = document.createElement('button');
       done.className = 'mini-btn';
       done.textContent = item.type === 'food' ? 'Купили' : 'Сделано';
       // Сначала спрашиваем прямо в строке, чтобы случайное нажатие ничего не меняло
       done.onclick = () => askSure(li, item, async () => {
         const newId = await markDone(item);
-        // если дату следующего раза указывают вручную — сразу спрашиваем новую
-        if (item.entry.repeatMode === 'date') location.hash = `entry/${item.cat.id}/routine/${newId}`;
+        // если дату следующего раза указывают вручную (и у прививки) — сразу спрашиваем новую
+        if (item.entry.repeatMode === 'date' || item.type === 'vaccine') location.hash = `entry/${item.cat.id}/${item.type}/${newId}`;
         else {
           await onChange();
           showUndo(item, newId, onChange);
