@@ -19,6 +19,13 @@ const RATINGS = [
   { value: 'refuse', label: '👎 Не ест' },
   { value: 'bad', label: '⚠️ Плохая реакция' },
 ];
+// Категории планов: помогают не думать, «процедура это или врач»
+export const CATEGORIES = [
+  { value: 'doctor', label: '🩺 Врач' },
+  { value: 'care', label: '✂️ Уход' },
+  { value: 'shop', label: '🛒 Покупки' },
+  { value: 'other', label: '📌 Другое' },
+];
 // пустое значение («—») в списке записей не показываем
 const labelOf = (list, v) => (v ? list.find((o) => o.value === v)?.label || '' : '');
 
@@ -66,6 +73,19 @@ export const TYPES = {
       { key: 'packDate', label: 'Купили пачку', type: 'date' },
       { key: 'packDays', label: 'Пачки хватает примерно на, дней', type: 'number', step: '1', min: '1', max: '365', hint: 'Напомним за 5 дней до конца пачки' },
       { key: 'notes', label: 'Заметки', type: 'textarea', placeholder: 'Например, после него чесался' },
+    ],
+  },
+  // Планы: разовые дела «на потом» — кастрация, груминг, купить переноску.
+  // Дата и категория необязательны. Сделанный план остаётся в истории.
+  plan: {
+    section: 'health', title: 'Планы', icon: '📋', one: 'План',
+    description: 'Разовые дела на будущее: кастрация, груминг, купить переноску, сдать анализы. Дата не обязательна — план без даты будет в «Скоро» в разделе «Когда-нибудь». Регулярное (блохи, глистогонное, когти) удобнее вести в «Процедурах».',
+    emptyHint: 'Кастрация, груминг, покупки — всё, что предстоит',
+    fields: [
+      { key: 'title', label: 'Что предстоит *', type: 'text', required: true, placeholder: 'Например, кастрация, груминг, купить переноску' },
+      { key: 'date', label: 'Когда (если знаешь)', type: 'date', allowFuture: true },
+      { key: 'category', label: 'Категория', type: 'chips', options: CATEGORIES },
+      { key: 'notes', label: 'Заметки', type: 'textarea', placeholder: 'Например, клиника на Ленина, спросить про наркоз' },
     ],
   },
   // Этап 4: регулярные процедуры. Следующая дата = последний раз + интервал
@@ -186,6 +206,14 @@ export function tileSummary(type, entries) {
     return { main: next ? next.title : last.title, sub: st ? st.text : `Сделано ${formatDate(last.date)}`, level: st?.level };
   }
   if (type === 'visit') return { main: formatDate(last.date), sub: last.reason || last.clinic || '' };
+  if (type === 'plan') {
+    const open = entries.filter((e) => e.done !== 'yes');
+    if (!open.length) return { main: 'Всё сделано', sub: 'Нажми, чтобы добавить новый план' };
+    const dated = open.filter((e) => e.date).sort((a, b) => a.date.localeCompare(b.date));
+    const first = dated[0] || open[0];
+    const st = first.date && nextDateStatus(first.date);
+    return { main: first.title, sub: `${open.length > 1 ? `Всего планов: ${open.length}. ` : ''}${first.date ? formatDate(first.date) : 'Когда-нибудь'}`, level: st?.level === 'ok' ? null : st?.level };
+  }
   if (type === 'food') {
     const now = currentFoods(entries);
     if (!now.length) return { main: 'Сейчас ничего не отмечено', sub: `История: ${entries.length} корм.` };
@@ -215,6 +243,11 @@ export function entryText(type, e, all = []) {
     return { main: e.title, sub: `${done} ${repeatText(e, formatDate)}`, status: redone ? null : plannedStatus(e), notes: e.notes };
   }
   if (type === 'visit') return { main: formatDate(e.date), sub: [e.reason, e.clinic].filter(Boolean).join(' · '), notes: e.notes };
+  if (type === 'plan') {
+    const when = e.done === 'yes' ? `✓ Сделано ${formatDate(e.doneDate)}` : e.date ? formatDate(e.date) : 'Когда-нибудь';
+    const st = e.done !== 'yes' && e.date ? nextDateStatus(e.date) : null;
+    return { main: e.title, sub: [labelOf(CATEGORIES, e.category), when].filter(Boolean).join(' · '), status: st && { ...st, text: st.text.replace('Следующая', 'Срок') }, notes: e.notes };
+  }
   if (type === 'food') {
     const period = e.endDate ? `${formatDate(e.date)} — ${formatDate(e.endDate)}` : `ест сейчас, с ${formatDate(e.date)}`;
     const rating = labelOf(RATINGS, e.rating);

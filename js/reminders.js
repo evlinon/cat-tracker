@@ -24,6 +24,14 @@ async function collect(cat) {
       }
     }
   }
+  // Планы: с датой — в общий список (если скоро), без даты или нескоро — в «Когда-нибудь»
+  for (const e of await health.listEntries(cat.id, 'plan')) {
+    if (e.done === 'yes') continue;
+    const icon = (health.CATEGORIES.find((c) => c.value === e.category)?.label || '').split(' ')[0];
+    const title = icon ? `${icon} ${e.title}` : e.title;
+    if (e.date && daysUntil(e.date) <= DAYS_AHEAD) items.push({ cat, type: 'plan', entry: e, due: e.date, title });
+    else items.push({ cat, type: 'plan', entry: e, due: '', later: true, title });
+  }
   // Пора взвеситься: последнему весу больше месяца
   const [lastWeight] = await health.listEntries(cat.id, 'weight');
   if (lastWeight) {
@@ -41,6 +49,7 @@ async function collect(cat) {
 
 // «через 3 дн.», «сегодня», «просрочено на 2 дн.»
 function whenText(item) {
+  if (item.later) return item.entry.date ? formatDate(item.entry.date) : 'Без даты';
   const d = daysUntil(item.due);
   if (item.type === 'food') {
     return d <= 0 ? 'Пачка, наверное, уже закончилась' : `Пачка закончится примерно ${formatDate(item.due)}`;
@@ -53,15 +62,21 @@ function whenText(item) {
 
 // Рисуем блок «Скоро». onChange — что сделать после нажатия «Сделано».
 export async function renderUpcoming(box, cats, onChange) {
-  const items = (await Promise.all(cats.map(collect))).flat()
-    .sort((a, b) => a.due.localeCompare(b.due));
+  const all = (await Promise.all(cats.map(collect))).flat();
+  const items = all.filter((i) => !i.later).sort((a, b) => a.due.localeCompare(b.due));
+  const later = all.filter((i) => i.later)
+    .sort((a, b) => (a.entry.date || '9').localeCompare(b.entry.date || '9'));
   box.innerHTML = '';
-  if (!items.length) return;
+  if (!cats.length) return;
 
-  box.insertAdjacentHTML('beforeend', '<h3 class="section-title">Скоро</h3><ul class="reminders"></ul>');
-  const list = box.querySelector('ul');
-  for (const item of items) {
-    const d = daysUntil(item.due);
+  box.insertAdjacentHTML('beforeend', `<h3 class="section-title">Скоро</h3><ul class="reminders"></ul>
+    <h4 class="later-title" hidden>Когда-нибудь</h4><ul class="reminders later"></ul>
+    <div class="plan-add"><button class="link-btn">+ Запланировать</button></div>`);
+  const [list, laterList] = box.querySelectorAll('ul');
+  box.querySelector('.later-title').hidden = !later.length;
+  addPlanButton(box.querySelector('.plan-add'), cats);
+  for (const item of [...items, ...later]) {
+    const d = item.due ? daysUntil(item.due) : 999;
     const li = document.createElement('li');
     li.className = `reminder ${d <= 0 ? 'red' : d <= 7 ? 'soon' : ''}`;
     li.innerHTML = `<div class="reminder-text"><strong></strong><small></small></div>
@@ -94,10 +109,12 @@ export async function renderUpcoming(box, cats, onChange) {
       });
       li.append(done);
     }
-    li.querySelector('[data-act=cal]').onclick = () => addToCalendar(item);
+    // в календарь можно добавить только дело с датой
+    if (item.due) li.querySelector('[data-act=cal]').onclick = () => addToCalendar(item);
+    else li.querySelector('[data-act=cal]').remove();
     li.querySelector('.reminder-text').onclick = () =>
       (location.hash = `health/${item.cat.id}/${item.type}`);
-    list.append(li);
+    (item.later ? laterList : list).append(li);
   }
 }
 
@@ -127,16 +144,29 @@ function showUndo(item, newId, onChange) {
   toast.className = 'toast';
   toast.innerHTML = '<span></span><button class="link-btn">Отменить</button>';
   toast.querySelector('span').textContent = item.type === 'food' ? 'Отмечено: новая пачка' : 'Отмечено: сделано сегодня';
-  toast.querySelector('button').onclick = async () => {
+  // план «Врач»: предлагаем сразу записать визит с этой датой
+  if (item.type === 'plan' && item.entry.category === 'doctor') {
+    const visit = document.createElement('button');
+    visit.className = 'link-btn';
+    visit.textContent = 'Записать';
+    visit.onclick = () => {
+      toast.remove();
+      prefill = { type: 'visit', date: health.isoDate(new Date()), reason: item.entry.title };
+      location.hash = `entry/${item.cat.id}/visit`;
+    };
+    toast.querySelector('span').textContent = 'Сделано. Записать как визит к врачу?';
+    toast.querySelector('span').after(visit);
+  }
+  toast.querySelector('button:last-child').onclick = async () => {
     toast.remove();
     clearTimeout(undoTimer);
     // процедура — удаляем новую запись; корм и первый раз — возвращаем как было
-    if (item.type === 'food' || item.entry.planned === 'yes') await health.saveEntry(item.entry);
+    if (item.type === 'food' || item.type === 'plan' || item.entry.planned === 'yes') await health.saveEntry(item.entry);
     else await health.deleteEntry(newId);
     onChange();
   };
   document.body.append(toast);
-  undoTimer = setTimeout(() => toast.remove(), 6000);
+  undoTimer = setTimeout(() => toast.remove(), item.type === 'plan' && item.entry.category === 'doctor' ? 10000 : 6000);
   // ушли на другой экран — плашка больше не нужна
   window.addEventListener('hashchange', () => toast.remove(), { once: true });
 }
@@ -146,10 +176,36 @@ function showUndo(item, newId, onChange) {
 function markDone(item) {
   const today = health.isoDate(new Date());
   if (item.type === 'food') return health.saveEntry({ ...item.entry, packDate: today });
+  // план: отмечаем сделанным, он уходит в историю
+  if (item.type === 'plan') return health.saveEntry({ ...item.entry, done: 'yes', doneDate: today });
   // Запланированная впервые: та же запись становится «сделано сегодня»
   if (item.entry.planned === 'yes') return health.saveEntry({ ...item.entry, planned: '', date: today });
   const { id, ...copy } = item.entry; // id убираем, чтобы создалась новая запись
   return health.saveEntry({ ...copy, date: today, nextDate: copy.repeatMode === 'date' ? '' : copy.nextDate });
+}
+
+// Кнопка «+ Запланировать»: один кот — сразу анкета, несколько — «Для кого?»
+function addPlanButton(box, cats) {
+  const btn = box.querySelector('button');
+  btn.onclick = () => {
+    if (cats.length === 1) return (location.hash = `entry/${cats[0].id}/plan`);
+    box.innerHTML = '<span class="plan-who">Для кого?</span>';
+    for (const cat of cats) {
+      const b = document.createElement('button');
+      b.className = 'mini-btn';
+      b.textContent = cat.name;
+      b.onclick = () => (location.hash = `entry/${cat.id}/plan`);
+      box.append(b);
+    }
+  };
+}
+
+// Заранее заполненные поля для следующей анкеты (визит из плана «Врач»)
+let prefill = null;
+export function takePrefill(type) {
+  const p = prefill?.type === type ? prefill : null;
+  prefill = null;
+  return p;
 }
 
 // ---------- Календарь ----------
