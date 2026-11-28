@@ -13,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 
 let currentCatId = null; // какой кот сейчас открыт
 let formPhoto = '';      // фото, выбранное в анкете
+let keepScroll = false;  // true, пока экран перерисовывается из-за облака
 
 // ---------- Переключение экранов ----------
 // Адрес страницы хранит текущий экран (#cat/123), поэтому
@@ -22,7 +23,8 @@ function show(view, title) {
   $('title').textContent = title;
   $('back-btn').hidden = view === 'list';
   $('edit-btn').hidden = view !== 'cat'; // «Изменить» — только на карточке кота
-  window.scrollTo(0, 0);
+  // При обновлении из облака остаёмся на том же месте экрана
+  if (!keepScroll) window.scrollTo(0, 0);
 }
 
 async function route() {
@@ -32,7 +34,7 @@ async function route() {
   if (page === 'cat') return openCat(id);
   if (page === 'health') return openHealth(id, type);
   if (page === 'entry') return openEntry(id, type, entryId);
-  if (page === 'backup') return show('backup', 'Резервная копия');
+  if (page === 'backup') return openBackup();
   if (page === 'join') return openJoin(id, type);
   return openList();
 }
@@ -68,6 +70,12 @@ async function openList() {
 }
 $('add-btn').onclick = () => (location.hash = 'new');
 $('backup-btn').onclick = () => (location.hash = 'backup');
+function openBackup() {
+  $('backup-desc').textContent = cloud?.user
+    ? 'Данные уже в облаке и видны на любом телефоне после входа. Копия здесь — на всякий случай или чтобы перенести котов в другой аккаунт.'
+    : 'Данные хранятся только в этом браузере. Чтобы перенести их на другой телефон или сайт, сохрани копию здесь и загрузи её там.';
+  show('backup', 'Резервная копия');
+}
 setupBackup($); // кнопки экрана «Резервная копия»
 
 // ---------- Экран 2: анкета ----------
@@ -77,7 +85,7 @@ function openForm(cat) {
   currentCatId = cat ? cat.id : null;
   form.name.value = cat?.name || '';
   form.birthDate.value = cat?.birthDate || '';
-  form.birthDate.max = new Date().toISOString().slice(0, 10); // нельзя выбрать будущее
+  form.birthDate.max = health.isoDate(new Date()); // нельзя выбрать будущее
   // если раньше указывали примерный возраст — показываем его
   setAgeMode(!!cat?.birthApprox);
   if (cat?.birthApprox) {
@@ -235,7 +243,7 @@ async function openEntry(catId, type, entryId) {
   currentCatId = catId;
   healthType = type;
   currentEntry = entryId ? await health.getEntry(entryId) : null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = health.isoDate(new Date()); // по местному времени, не по Гринвичу
 
   const box = $('entry-fields');
   box.innerHTML = '';
@@ -369,14 +377,29 @@ function renderAccount() {
 
 // Вызывается при входе, выходе и когда данные в облаке поменялись
 // (например, второй человек добавил запись).
+let started = false;   // первый показ экрана уже был?
+let pending = false;   // пришли изменения, пока человек печатал
+const isTyping = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+
 async function refresh() {
   const moved = await uploadLocal(); // первый вход: переносим котов из телефона
   if (moved) accountNote = `Перенесли в облако котов: ${moved}.`;
+  // При запуске показываем любой экран, даже анкету (иначе после
+  // перезагрузки на анкете кнопки не работают).
+  if (!started) { started = true; return route(); }
   // экраны с формами не перерисовываем, чтобы не стереть то, что вводят
   const page = location.hash.slice(1).split('/')[0];
-  if (!['new', 'edit', 'entry'].includes(page)) route();
+  if (['new', 'edit', 'entry'].includes(page)) return;
+  // человек печатает (например, граммы в калькуляторе) — дождёмся, пока закончит
+  if (isTyping()) { pending = true; return; }
+  keepScroll = true;
+  try { await route(); } finally { keepScroll = false; }
 }
 cloud?.onChange(refresh);
+// Поле ввода потеряло фокус и новое не выбрано — догоняем отложенное обновление
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (pending && !isTyping()) { pending = false; refresh(); }
+}, 0));
 
 // Блок «Кого видят изменения» в карточке кота
 function renderShare(cat) {

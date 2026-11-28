@@ -79,7 +79,8 @@ const VACCINES = /(нобивак|nobivac|мультифел|пуревакс|pu
 
 // Текст → поля визита. Чего нет в тексте, остаётся пустым.
 export function parseVisit(text) {
-  const today = new Date().toISOString().slice(0, 10);
+  const d = new Date(); // сегодня по местному времени, не по Гринвичу
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const lines = text.split('\n').map((l) => l.trim()).filter((l) => l.length > 2);
   const dates = findDates(text);
   const past = dates.filter((d) => d.value <= today);

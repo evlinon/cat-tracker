@@ -123,6 +123,8 @@ function showUndo(item, newId, onChange) {
   };
   document.body.append(toast);
   undoTimer = setTimeout(() => toast.remove(), 6000);
+  // ушли на другой экран — плашка больше не нужна
+  window.addEventListener('hashchange', () => toast.remove(), { once: true });
 }
 
 // «Сделано сегодня»: процедура — новая запись с сегодняшней датой

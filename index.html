@@ -41,7 +41,7 @@
 
     <!-- Экран «Резервная копия»: перенос данных между телефонами и сайтами -->
     <section id="view-backup" class="view" hidden>
-      <p class="type-desc">Данные хранятся только в этом браузере. Чтобы перенести их на другой телефон или сайт, сохрани копию здесь и загрузи её там.</p>
+      <p id="backup-desc" class="type-desc"></p>
 
       <h3 class="section-title">Сохранить копию</h3>
       <button id="backup-download" class="btn btn-wide">⬇️ Скачать файл</button>
@@ -114,6 +114,14 @@
         <h2 id="profile-name"></h2>
         <p id="profile-age" class="age"></p>
       </div>
+      <!-- Этап 6: кто ведёт кота и приглашение (видно только после входа).
+           Стоит сразу под профилем, чтобы кнопку было легко найти. -->
+      <div id="share" class="share" hidden>
+        <p id="share-members"></p>
+        <button id="invite-btn" class="btn btn-wide">👥 Пригласить человека</button>
+        <p id="invite-status" class="hint"></p>
+      </div>
+
       <!-- Аллергии и запреты: красная плашка, видна сразу -->
       <div id="profile-forbidden" class="warning" hidden>
         <strong>⚠️ Нельзя давать</strong>
@@ -130,14 +138,6 @@
       <!-- Этап 3: питание -->
       <h3 class="section-title">Питание</h3>
       <div id="food-tiles" class="tiles"></div>
-
-      <!-- Этап 6: кто ведёт кота и приглашение (видно только после входа) -->
-      <div id="share" class="share" hidden>
-        <h3 class="section-title">Кого видят изменения</h3>
-        <p id="share-members"></p>
-        <button id="invite-btn" class="btn btn-wide">👥 Пригласить человека</button>
-        <p id="invite-status" class="hint"></p>
-      </div>
 
       <button id="delete-btn" class="btn btn-danger btn-wide">Удалить</button>
     </section>

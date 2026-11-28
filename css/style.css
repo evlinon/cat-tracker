@@ -422,6 +422,7 @@ main {
 .toast .link-btn { color: #ffc89a; font-weight: 600; }
 
 /* Этап 6: приглашение */
-.share { margin: 24px 0; }
-.share p { color: var(--muted); font-size: 14px; }
+.share { margin: 0 0 16px; text-align: center; }
+.share p { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
+.share .hint { margin: 8px 0 0; }
 .share .hint { word-break: break-all; }
