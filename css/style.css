@@ -440,3 +440,15 @@ main {
 .chips input { position: absolute; opacity: 0; pointer-events: none; }
 .toast .link-btn { white-space: nowrap; }
 .reminders:empty { display: none; }
+
+/* ---------- Экран «Какой корм выбрать» ---------- */
+.guide-list { display: grid; gap: 10px; }
+.guide-card { background: var(--card); border-radius: var(--radius); padding: 14px; }
+.guide-card .hint { color: var(--muted); font-size: 14px; margin: 4px 0 8px; }
+.guide-prices { width: 100%; border-collapse: collapse; font-size: 15px; }
+.guide-prices th { font-weight: normal; color: var(--muted); font-size: 13px; text-align: right; }
+.guide-prices td { padding: 6px 0; border-top: 1px solid var(--line); text-align: right; }
+.guide-prices td:first-child { text-align: left; }
+.guide-prices a { color: var(--accent-dark); font-weight: 600; }
+.guide-steps { background: var(--card); border-radius: var(--radius); padding: 12px 14px 12px 34px; margin: 0; }
+.guide-steps li { margin: 4px 0; }
