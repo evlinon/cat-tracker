@@ -7,6 +7,7 @@ import { recognize, parseVisit } from './scanner.js';
 import { renderUpcoming, takePrefill } from './reminders.js';
 import { repeatField, whenField } from './repeat.js';
 import { setupBackup } from './backup.js';
+import { renderGuide } from './guide.js';
 import { cloud, uploadLocal } from './storage.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,6 +36,7 @@ async function route() {
   if (page === 'health') return openHealth(id, type);
   if (page === 'entry') return openEntry(id, type, entryId);
   if (page === 'backup') return openBackup();
+  if (page === 'guide') return openGuide();
   if (page === 'join') return openJoin(id, type);
   return openList();
 }
@@ -183,6 +185,13 @@ async function renderTiles(catId) {
 }
 
 $('edit-btn').onclick = () => (location.hash = `edit/${currentCatId}`);
+$('guide-btn').onclick = () => (location.hash = 'guide');
+
+// ---------- Экран «Какой корм выбрать» ----------
+function openGuide() {
+  renderGuide($('view-guide'));
+  show('guide', 'Какой корм выбрать');
+}
 $('delete-btn').onclick = async () => {
   if (!armed($('delete-btn'))) return;
   await health.deleteAllForCat(currentCatId);
